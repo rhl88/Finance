@@ -1,0 +1,102 @@
+{
+    "id": "finance",
+    "name": "财务管理",
+    "description": "用户资金账户管理，支持多币种、资金调整和流水查询",
+    "version": "1.1.1",
+    "icon": "fa fa-money",
+    "author": "CmsPro",
+    "require": {
+        "php": ">=8.3",
+        "cmspro": ">=5.0.0"
+    },
+    "providers": [
+        "ServiceProvider"
+    ],
+    "install": "Install",
+    "menus": [
+        {
+            "title": "财务管理",
+            "icon": "fa fa-money",
+            "path": "/admin/finance",
+            "code": "admin_finance",
+            "order": 80,
+            "children": [
+                {
+                    "title": "资金类型",
+                    "icon": "layui-icon layui-icon-rmb",
+                    "path": "/admin/finance/currency-types",
+                    "code": "admin_finance_currency_types",
+                    "order": 1
+                },
+                {
+                    "title": "资金账户",
+                    "icon": "layui-icon layui-icon-username",
+                    "path": "/admin/finance/accounts",
+                    "code": "admin_finance_accounts",
+                    "order": 2
+                },
+                {
+                    "title": "资金流水",
+                    "icon": "layui-icon layui-icon-align-left",
+                    "path": "/admin/finance/transactions",
+                    "code": "admin_finance_transactions",
+                    "order": 3
+                },
+                {
+                    "title": "来源渠道",
+                    "icon": "fa fa-sitemap",
+                    "path": "/admin/finance/source-channels",
+                    "code": "admin_finance_source_channels",
+                    "order": 4
+                }
+            ]
+        }
+    ],
+    "user_menus": [
+        {
+            "title": "我的财务",
+            "icon": "fa fa-credit-card",
+            "path": "/user/finance",
+            "code": "user_finance_group",
+            "order": 50,
+            "children": [
+                {
+                    "title": "我的资金",
+                    "icon": "fa fa-credit-card-alt",
+                    "path": "/user/finance",
+                    "code": "user_finance",
+                    "order": 1
+                },
+                {
+                    "title": "资金流水",
+                    "icon": "layui-icon layui-icon-align-left",
+                    "path": "/user/finance/transactions",
+                    "code": "user_finance_transactions",
+                    "order": 2
+                }
+            ]
+        }
+    ],
+    "permissions": [
+        {
+            "code": "finance.manage",
+            "name": "财务管理"
+        },
+        {
+            "code": "finance.currency_type.manage",
+            "name": "资金类型管理"
+        },
+        {
+            "code": "finance.account.view",
+            "name": "查看资金账户"
+        },
+        {
+            "code": "finance.account.adjust",
+            "name": "调整资金"
+        },
+        {
+            "code": "finance.transaction.view",
+            "name": "查看资金流水"
+        }
+    ]
+}
