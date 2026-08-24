@@ -98,5 +98,5 @@
             "code": "finance.transaction.view",
             "name": "查看资金流水"
         }
-    ]
+    ],    "runtime_files": []
 }
