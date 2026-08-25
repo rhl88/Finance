@@ -2,7 +2,7 @@
     "id": "finance",
     "name": "财务管理",
     "description": "用户资金账户管理，支持多币种、资金调整和流水查询",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "icon": "fa fa-money",
     "author": "CmsPro",
     "require": {
