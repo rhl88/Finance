@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#047857;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="coin" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#fcd34d;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f59e0b;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="20" fill="url(#bg)"/>
+  <!-- 主金币 -->
+  <circle cx="60" cy="52" r="26" fill="url(#coin)"/>
+  <circle cx="60" cy="52" r="21" fill="none" stroke="#b45309" stroke-width="1.5" opacity="0.5"/>
+  <!-- 人民币符号 -->
+  <text x="60" y="63" text-anchor="middle" fill="#92400e" font-size="30" font-weight="bold" font-family="Arial">¥</text>
+  <!-- 副金币（多币种） -->
+  <circle cx="92" cy="34" r="11" fill="#fbbf24" stroke="#b45309" stroke-width="1" opacity="0.95"/>
+  <text x="92" y="39" text-anchor="middle" fill="#92400e" font-size="12" font-weight="bold" font-family="Arial">$</text>
+  <circle cx="27" cy="36" r="9" fill="#fcd34d" stroke="#b45309" stroke-width="1" opacity="0.85"/>
+  <text x="27" y="40" text-anchor="middle" fill="#92400e" font-size="10" font-weight="bold" font-family="Arial">€</text>
+  <!-- 底部流水/账户卡片 -->
+  <rect x="24" y="84" width="72" height="14" rx="7" fill="#ffffff" opacity="0.9"/>
+  <polyline points="32,91 46,91 52,88 60,94 70,89 80,91 88,91" fill="none" stroke="#047857" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
