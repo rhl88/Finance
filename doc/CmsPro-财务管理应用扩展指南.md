@@ -228,6 +228,7 @@ $this->financeAccountService->deduct(
 | `payclient.recharge` | 支付充值 | payclient |
 | `cmspro.pointshop.purchase` | 积分商城购买 | cmspro.pointshop |
 | `cmspro.pointshop.refund` | 积分商城退回 | cmspro.pointshop |
+| `cmsprohome.license_purchase` | 授权购买扣款 | cmsprohome（首次扣款时由 `TransactionService::autoCreateChannel` 兜底自动注册） |
 
 ### 3.7 source_name 映射逻辑
 
@@ -327,3 +328,4 @@ if ($cnyType) {
 | 1.1 | 2026-06-21 | 事件代码命名规范调整：强制要求 `{应用ID}.{操作}` 格式 |
 | 1.2 | 2026-06-21 | 新增来源渠道（SourceChannel）机制，来源映射从硬编码改为数据库表驱动 |
 | 1.3 | 2026-08-12 | 文档审查更新：修正 `source_name` 映射逻辑描述（补充兜底自动创建来源渠道的完整流程） |
+| 1.4 | 2026-09-12 | 已注册渠道一览补充 `cmsprohome.license_purchase`（授权购买扣款，兜底自动注册）；明确在线支付充值入账与发起方余额消费的资金链路追溯方式 |
