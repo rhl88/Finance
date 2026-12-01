@@ -112,6 +112,8 @@
 | 38 | 表格三要素 | 弹性列(minWidth) + `skin:false` + 完整 page 配置 | Admin 列表页视图 |
 | 39 | Layui 响应格式 | 列表接口返回 `{code:0, msg:'', count, data}` | 各 Controller::index() |
 | 40 | ApiResponse 统一格式 | 业务接口返回 `{code, message, data, timestamp}` | 所有非列表接口 |
+| 40.1 | 流水查询条件 | 支持 `currency_type_id` / `change_type` / `source` / `start_date` / `end_date` / `keyword`；`keyword` 对描述字段模糊匹配，时间参数兼容 `start_time` / `end_time` 旧名 | `Services/TransactionService.php` |
+| 40.2 | 资金类型下拉 | 资金流水页资金类型下拉使用 layui 渲染并开启 `lay-search`，动态填充后调用 `form.render('select')` | `Views/Admin/transaction/index.blade.php` / `Views/User/transaction/index.blade.php` |
 
 ---
 
@@ -144,4 +146,4 @@
 | 1.1.2 | 2026-11-30 | 用户菜单新增「我的财务」余额概览页 |
 | 1.1.3 | 2026-12-01 | 用户菜单调整，「我的财务」改为分组下子菜单 |
 | 1.1.4 | 2026-12-01 | 新增提现收款账户、提现申请与后台提现管理，应用设置增加资金提现开关 |
-| 1.1.5 | 2026-12-01 | 修复验收问题：后台接口增权限中间件与强制 JSON、提现审核并发行锁、统一业务错误码、模型日期 casts 补全；收款账户支持编辑；配置项安装时三向同步；新增测试与 README |
+| 1.1.5 | 2026-12-01 | 修复验收问题：后台接口增权限中间件与强制 JSON、提现审核并发行锁、统一业务错误码、模型日期 casts 补全；收款账户支持编辑；配置项安装时三向同步；新增测试与 README；资金流水列表资金类型下拉改 layui 可搜索渲染，新增描述关键字模糊搜索 |

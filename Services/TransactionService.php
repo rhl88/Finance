@@ -29,12 +29,21 @@ class TransactionService
             $query->where('source', $params['source']);
         }
 
-        if (isset($params['start_time']) && $params['start_time'] !== '') {
-            $query->where('create_time', '>=', $params['start_time']);
+        // 描述关键字模糊搜索
+        if (isset($params['keyword']) && trim((string) $params['keyword']) !== '') {
+            $keyword = str_replace(['%', '_'], '', trim((string) $params['keyword']));
+            $query->where('description', 'like', '%' . $keyword . '%');
         }
 
-        if (isset($params['end_time']) && $params['end_time'] !== '') {
-            $query->where('create_time', '<=', $params['end_time'] . ' 23:59:59');
+        // 兼容 start_date/end_date 与 start_time/end_time 两种参数名
+        $startTime = $params['start_date'] ?? ($params['start_time'] ?? null);
+        if ($startTime !== null && $startTime !== '') {
+            $query->where('create_time', '>=', $startTime);
+        }
+
+        $endTime = $params['end_date'] ?? ($params['end_time'] ?? null);
+        if ($endTime !== null && $endTime !== '') {
+            $query->where('create_time', '<=', $endTime . ' 23:59:59');
         }
 
         $perPage = $params['per_page'] ?? 20;

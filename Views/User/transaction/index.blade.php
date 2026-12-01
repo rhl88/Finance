@@ -16,9 +16,16 @@
         <div class="layui-card-body">
             <form class="layui-form" lay-filter="transactionSearch">
                 <div class="layui-inline">
-                    <select name="currency_type_id" id="search_currency_type_id" lay-ignore>
-                        <option value="">全部资金类型</option>
-                    </select>
+                    <div class="layui-input-inline" style="width:180px;">
+                        <select name="currency_type_id" id="search_currency_type_id" lay-search lay-filter="transaction-currency-type">
+                            <option value="">全部资金类型</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="layui-inline">
+                    <div class="layui-input-inline" style="width:180px;">
+                        <input type="text" name="keyword" id="searchKeyword" placeholder="搜索描述关键字" class="layui-input">
+                    </div>
                 </div>
                 <div class="layui-inline">
                     <select name="change_type">
@@ -99,6 +106,8 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
                 options += '<option value="' + ct.id + '">' + ct.name + '</option>';
             });
             $('#search_currency_type_id').html(options);
+            // 动态填充后重新渲染 layui 下拉
+            form.render('select');
         }
     }).fail(showAjaxError);
 
@@ -134,6 +143,14 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
     form.on('submit(search)', function(data){
         table.reload('transaction-table', { where: data.field, page: {curr:1} });
         return false;
+    });
+
+    // 重置：重新渲染 layui 下拉并按空条件刷新表格
+    $('button[type="reset"]').on('click', function(){
+        setTimeout(function(){
+            form.render('select');
+            table.reload('transaction-table', { where: {}, page: {curr:1} });
+        }, 0);
     });
 
     table.on('toolbar(transaction-table)', function(obj) {

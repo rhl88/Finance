@@ -73,6 +73,19 @@ abstract class FinanceTestCase extends TestCase
             });
         }
 
+        if (!Schema::hasTable('app_finance_source_channels')) {
+            Schema::create('app_finance_source_channels', function ($table) {
+                $table->id();
+                $table->string('code', 60)->unique();
+                $table->string('name', 100);
+                $table->string('app_id', 60)->default('');
+                $table->string('description', 255)->default('');
+                $table->unsignedTinyInteger('status')->default(1);
+                $table->timestamp('create_time')->nullable();
+                $table->timestamp('update_time')->nullable();
+            });
+        }
+
         if (!Schema::hasTable('app_finance_payout_accounts')) {
             Schema::create('app_finance_payout_accounts', function ($table) {
                 $table->bigIncrements('id');
