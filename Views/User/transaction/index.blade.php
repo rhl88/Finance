@@ -9,9 +9,46 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/admin.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/variables.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
+    <style>
+    .balance-line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-bottom: 8px;
+    }
+    .balance-chip {
+        flex: 1;
+        min-width: 140px;
+        background: #f6f8fb;
+        border-radius: 6px;
+        padding: 14px 16px;
+        text-align: center;
+    }
+    .balance-chip .chip-name {
+        font-size: 13px;
+        color: #888;
+        margin-bottom: 6px;
+    }
+    .balance-chip .chip-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: #1e9fff;
+    }
+    .balance-chip .chip-unit {
+        font-size: 12px;
+        color: #aaa;
+    }
+    </style>
 </head>
 <body>
 <div class="pear-container">
+    <div class="layui-card">
+        <div class="layui-card-header">我的财务</div>
+        <div class="layui-card-body">
+            <div class="balance-line" id="balanceLine"></div>
+        </div>
+    </div>
+
     <div class="layui-card">
         <div class="layui-card-body">
             <form class="layui-form" lay-filter="transactionSearch">
@@ -66,6 +103,34 @@ layui.use(['table', 'form', 'jquery'], function(){
         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
     });
 
+    // 余额统计卡片
+    function loadBalances() {
+        $.get('/api/user/finance/accounts', function(res){
+            if(res.code !== 0 || !res.data){
+                return;
+            }
+            var list = res.data.balances || [];
+            var html = '';
+            $.each(list, function(i, item){
+                var precision = parseInt(item.precision, 10);
+                if (isNaN(precision) || precision < 0) {
+                    precision = 2;
+                }
+                var amount = parseFloat(item.balance || 0).toFixed(precision);
+                var unit = item.symbol || item.code || '';
+                html += '<div class="balance-chip">';
+                html += '<div class="chip-name">' + item.type_name + '</div>';
+                html += '<div class="chip-value">' + amount + '</div>';
+                html += '<div class="chip-unit">' + unit + '</div>';
+                html += '</div>';
+            });
+            if (html === '') {
+                html = '<div style="text-align:center;color:#999;padding:20px;width:100%">暂无财务数据</div>';
+            }
+            $('#balanceLine').html(html);
+        });
+    }
+
     $.get('/api/user/finance/currency-types', function(res){
         if(res.code === 0 && res.data){
             var items = res.data || [];
@@ -116,6 +181,8 @@ layui.use(['table', 'form', 'jquery'], function(){
             table.reload('transaction-table');
         }
     });
+
+    loadBalances();
 });
 </script>
 </body>
