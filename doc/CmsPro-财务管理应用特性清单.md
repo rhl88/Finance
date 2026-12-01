@@ -80,7 +80,10 @@
 | # | 特性 | 说明 | 实现位置 |
 |---|------|------|---------|
 | 25 | 权限声明 | manifest.json `permissions` 数组，code 格式 `{app_id}.{模块}.{操作}` | `manifest.json:80-101` |
-| 26 | 后端权限校验 | 后台控制器通过 `auth:admin` 中间件 + 权限校验 | `Controllers/Admin/*Controller.php` |
+| 26 | 后端权限校验 | 后台数据接口按资源分组挂 `AdminPermission` 中间件（构造参数为权限码，超管放行，其余按 `getAllPermissions()` 校验，失败返回 40101/403） | `Middleware/AdminPermission.php` / `Routes/admin_api.php` |
+| 26.1 | 强制 JSON 响应 | 后台 API 与用户 API 路由组挂 `ForceJsonResponse` 中间件，校验失败统一返回 JSON 而非 302 | `Middleware/ForceJsonResponse.php` / `ServiceProvider.php` |
+| 26.2 | 业务错误码 | `BusinessException` 携带错误码：40001 参数/业务校验失败、40002 状态冲突（如重复审核）；Controller 统一读取 `getErrorCode()` | `Exceptions/BusinessException.php` |
+| 26.3 | 测试覆盖 | `Tests/` 下 Feature 测试覆盖收款账户增改删、提现创建与审核、后台权限拦截，执行 `php artisan test app/Apps/Finance/Tests` | `Tests/FinanceTestCase.php` |
 
 ---
 
@@ -126,9 +129,9 @@
 
 | # | 特性 | 说明 | 实现位置 |
 |---|------|------|---------|
-| 44 | 提现收款账户 | 用户可绑定银行卡/微信/支付宝收款账户，账号脱敏展示；后台资金账户操作列「账户」可管理指定用户账户 | `app_finance_payout_accounts` / `Services/PayoutAccountService.php` |
+| 44 | 提现收款账户 | 用户可新增/编辑/删除银行卡、微信、支付宝收款账户，账号脱敏展示；后台资金账户操作列「账户」可管理指定用户账户 | `app_finance_payout_accounts` / `Services/PayoutAccountService.php` |
 | 45 | 提现申请 | 申请即扣减余额并生成流水（`source=withdraw`），生成待审核提现单；余额不足或功能未开启时拒绝 | `Services/WithdrawalService.php` |
-| 46 | 提现审核 | 后台提现管理列表；通过不退回资金，驳回原额退回并记 `source=withdraw_refund` 流水；已处理单据不可重复审核 | `Controllers/Admin/WithdrawalController.php` |
+| 46 | 提现审核 | 后台提现管理列表；通过不退回资金，驳回原额退回并记 `source=withdraw_refund` 流水；审核在事务内 `lockForUpdate` 行锁，已处理单据不可重复审核（40002） | `Services/WithdrawalService.php` |
 | 47 | 功能开关 | 「功能控制」配置分组 + 资金提现开关，开关值存 `config_items`，控制用户端账户管理区域显示 | `manifest.json:135` / `Services/SettingService.php` |
 
 ---
@@ -141,3 +144,4 @@
 | 1.1.2 | 2026-11-30 | 用户菜单新增「我的财务」余额概览页 |
 | 1.1.3 | 2026-12-01 | 用户菜单调整，「我的财务」改为分组下子菜单 |
 | 1.1.4 | 2026-12-01 | 新增提现收款账户、提现申请与后台提现管理，应用设置增加资金提现开关 |
+| 1.1.5 | 2026-12-01 | 修复验收问题：后台接口增权限中间件与强制 JSON、提现审核并发行锁、统一业务错误码、模型日期 casts 补全；收款账户支持编辑；配置项安装时三向同步；新增测试与 README |

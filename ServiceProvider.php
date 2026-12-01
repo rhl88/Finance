@@ -2,6 +2,7 @@
 
 namespace App\Apps\Finance;
 
+use App\Apps\Finance\Middleware\ForceJsonResponse;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider as BaseServiceProvider;
 
@@ -30,7 +31,7 @@ class ServiceProvider extends BaseServiceProvider
 
         Route::prefix('admin/finance')
             ->namespace('App\Apps\Finance\Controllers\Admin')
-            ->middleware(['web', 'auth:admin'])
+            ->middleware(['web', 'auth:admin', ForceJsonResponse::class])
             ->group(base_path('app/Apps/Finance/Routes/admin_api.php'));
 
         Route::prefix('user/finance')
@@ -40,7 +41,7 @@ class ServiceProvider extends BaseServiceProvider
 
         Route::prefix('api/user/finance')
             ->namespace('App\Apps\Finance\Controllers\User')
-            ->middleware(['web', 'auth:web'])
+            ->middleware(['web', 'auth:web', ForceJsonResponse::class])
             ->group(base_path('app/Apps/Finance/Routes/user_api.php'));
     }
 

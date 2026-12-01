@@ -5,6 +5,8 @@ namespace App\Apps\Finance;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Models\ConfigGroup;
+use App\Models\ConfigItem;
 
 class Install
 {
@@ -13,6 +15,7 @@ class Install
         $this->runMigrations();
         $this->seedDefaultCurrencyType();
         $this->registerDefaultSourceChannels();
+        $this->seedDefaultConfigs();
     }
 
     public function uninstall(): void
@@ -25,6 +28,85 @@ class Install
     {
         $this->runMigrations();
         $this->registerDefaultSourceChannels();
+        $this->seedDefaultConfigs();
+    }
+
+    /**
+     * 按 manifest 声明三向同步配置组/配置项：
+     * 新增缺失项、保留已有用户值、删除 manifest 已移除的残留项。
+     */
+    protected function seedDefaultConfigs(): void
+    {
+        if (!DB::getSchemaBuilder()->hasTable('config_groups') || !DB::getSchemaBuilder()->hasTable('config_items')) {
+            return;
+        }
+
+        $manifest = json_decode((string) file_get_contents(__DIR__ . '/manifest.json'), true) ?: [];
+        $appId = (string) ($manifest['id'] ?? 'finance');
+
+        foreach (($manifest['config_groups'] ?? []) as $group) {
+            $groupName = (string) ($group['name'] ?? '');
+            if ($groupName === '') {
+                continue;
+            }
+
+            $groupCode = 'app_' . $appId . '_' . $groupName;
+            $groupModel = ConfigGroup::where('code', $groupCode)->first();
+
+            if ($groupModel) {
+                $groupModel->fill([
+                    'name' => (string) ($group['title'] ?? $groupModel->name),
+                    'app_id' => $appId,
+                    'status' => 1,
+                ])->save();
+            } else {
+                $groupModel = ConfigGroup::create([
+                    'code' => $groupCode,
+                    'name' => (string) ($group['title'] ?? $groupName),
+                    'app_id' => $appId,
+                    'sort' => 0,
+                    'status' => 1,
+                ]);
+            }
+
+            $groupModel->refresh();
+            $declaredCodes = [];
+
+            foreach (($group['items'] ?? []) as $item) {
+                $itemName = (string) ($item['name'] ?? '');
+                if ($itemName === '') {
+                    continue;
+                }
+
+                $itemCode = $groupCode . '_' . $itemName;
+                $declaredCodes[] = $itemCode;
+
+                $payload = [
+                    'group_id' => (int) $groupModel->id,
+                    'name' => (string) ($item['title'] ?? $itemName),
+                    'type' => (string) ($item['type'] ?? 'text'),
+                    'tips' => (string) ($item['tips'] ?? ''),
+                    'sort' => 0,
+                    'status' => 1,
+                ];
+
+                $existing = ConfigItem::where('code', $itemCode)->first();
+                if ($existing) {
+                    // 已存在配置不写 value，保留用户已保存的值
+                    $existing->fill($payload)->save();
+                } else {
+                    ConfigItem::create(array_merge($payload, [
+                        'code' => $itemCode,
+                        'value' => (string) ($item['value'] ?? ''),
+                    ]));
+                }
+            }
+
+            // 清理本组内 manifest 已不再声明的配置项
+            ConfigItem::where('group_id', (int) $groupModel->id)
+                ->whereNotIn('code', $declaredCodes)
+                ->delete();
+        }
     }
 
     protected function seedDefaultCurrencyType(): void

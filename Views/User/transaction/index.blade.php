@@ -16,7 +16,7 @@
         <div class="layui-card-body">
             <form class="layui-form" lay-filter="transactionSearch">
                 <div class="layui-inline">
-                    <select name="currency_type_id" id="search_currency_type_id">
+                    <select name="currency_type_id" id="search_currency_type_id" lay-ignore>
                         <option value="">全部资金类型</option>
                     </select>
                 </div>
@@ -57,14 +57,39 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-layui.use(['table', 'form', 'jquery'], function(){
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
     var table = layui.table;
     var form = layui.form;
+    var layer = layui.layer;
     var $ = layui.jquery;
 
     $.ajaxSetup({
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        statusCode: {
+            401: function(){
+                layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                    var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                    window.location.href = '/user/login?redirect=' + redirect;
+                });
+            }
+        }
     });
+
+    function showAjaxError(xhr) {
+        if (xhr.status === 401) {
+            return;
+        }
+        var message = '请求失败';
+        try {
+            var body = JSON.parse(xhr.responseText || '{}');
+            if (body && body.message) {
+                message = body.message;
+            }
+        } catch (e) {
+            message = '请求失败';
+        }
+        layer.msg(message, { icon: 2, time: 1500 });
+    }
 
     $.get('/api/user/finance/currency-types', function(res){
         if(res.code === 0 && res.data){
@@ -74,9 +99,8 @@ layui.use(['table', 'form', 'jquery'], function(){
                 options += '<option value="' + ct.id + '">' + ct.name + '</option>';
             });
             $('#search_currency_type_id').html(options);
-            form.render('select');
         }
-    });
+    }).fail(showAjaxError);
 
     var cols = [[
         { title: 'ID', field: 'id', align: 'center', width: 70, sort: true },
@@ -92,6 +116,7 @@ layui.use(['table', 'form', 'jquery'], function(){
     table.render({
         elem: '#transaction-table',
         url: '/api/user/finance/transactions',
+        request: { pageName: 'page', limitName: 'per_page' },
         page: { layout: ['count','prev','page','next','limit'], groups: 5, limit: 15, limits: [10,15,30,50] },
         cols: cols,
         skin: false,

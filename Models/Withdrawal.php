@@ -38,6 +38,9 @@ class Withdrawal extends BaseModel
         'fee' => 'decimal:2',
         'actual_amount' => 'decimal:2',
         'status' => 'integer',
+        'audit_time' => 'datetime',
+        'create_time' => 'datetime',
+        'update_time' => 'datetime',
     ];
 
     public function user(): BelongsTo

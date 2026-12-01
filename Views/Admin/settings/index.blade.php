@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/admin.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/variables.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
+    @include('admin.partials.permission-script')
 </head>
 <body>
 <div class="pear-container">
@@ -19,7 +20,8 @@
                 <div class="layui-form-item">
                     <label class="layui-form-label" style="width:130px;">资金提现开关</label>
                     <div class="layui-input-block">
-                        <input type="checkbox" name="withdraw_enabled" lay-skin="switch" lay-text="开启|关闭" lay-filter="withdraw-enabled">
+                        <input type="checkbox" name="withdraw_enabled" lay-skin="switch" lay-text="开启|关闭"
+                               lay-filter="withdraw-enabled" data-permission="finance.setting.manage">
                     </div>
                 </div>
                 <div class="layui-form-item" style="margin-bottom:0;">
@@ -36,13 +38,43 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-layui.use(['form', 'jquery'], function(){
+layui.use(['form', 'layer', 'jquery'], function(){
     var form = layui.form;
+    var layer = layui.layer;
     var $ = layui.jquery;
 
     $.ajaxSetup({
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        statusCode: {
+            401: function(){
+                layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                    var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                    window.location.href = '/admin/login?redirect=' + redirect;
+                });
+            }
+        }
     });
+
+    function showAjaxError(xhr) {
+        if (xhr.status === 401) {
+            return;
+        }
+        var message = '请求失败';
+        try {
+            var body = JSON.parse(xhr.responseText || '{}');
+            if (body && body.message) {
+                message = body.message;
+            }
+        } catch (e) {
+            message = '请求失败';
+        }
+        layer.msg(message, { icon: 2, time: 1500 });
+    }
+
+    // 无权限时禁用开关
+    if (window.hasPermission && !window.hasPermission('finance.setting.manage')) {
+        $('input[name=withdraw_enabled]').attr('disabled', true);
+    }
 
     function loadSetting() {
         $.get('/admin/finance/api/settings', function(res){
@@ -50,7 +82,7 @@ layui.use(['form', 'jquery'], function(){
                 $('input[name=withdraw_enabled]').prop('checked', !!res.data.withdraw_enabled);
                 form.render('checkbox');
             }
-        });
+        }).fail(showAjaxError);
     }
 
     form.on('switch(withdraw-enabled)', function(obj){
@@ -70,8 +102,8 @@ layui.use(['form', 'jquery'], function(){
                     form.render('checkbox');
                 }
             },
-            error: function(){
-                layer.msg('请求失败', { icon: 2, time: 1500 });
+            error: function(xhr){
+                showAjaxError(xhr);
                 obj.elem.checked = !enabled;
                 form.render('checkbox');
             }

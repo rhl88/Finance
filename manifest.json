@@ -2,7 +2,7 @@
     "id": "finance",
     "name": "财务管理",
     "description": "用户资金账户管理，支持多币种、资金调整和流水查询",
-    "version": "1.1.4",
+    "version": "1.1.5",
     "icon": "fa fa-money",
     "author": "CmsPro",
     "require": {
@@ -17,27 +17,26 @@
         {
             "title": "财务管理",
             "icon": "fa fa-money",
-            "path": "/admin/finance",
             "code": "admin_finance",
             "order": 80,
             "children": [
                 {
                     "title": "资金类型",
-                    "icon": "layui-icon layui-icon-rmb",
+                    "icon": "fa fa-money",
                     "path": "/admin/finance/currency-types",
                     "code": "admin_finance_currency_types",
                     "order": 1
                 },
                 {
                     "title": "资金账户",
-                    "icon": "layui-icon layui-icon-username",
+                    "icon": "fa fa-credit-card",
                     "path": "/admin/finance/accounts",
                     "code": "admin_finance_accounts",
                     "order": 2
                 },
                 {
                     "title": "资金流水",
-                    "icon": "layui-icon layui-icon-align-left",
+                    "icon": "fa fa-list-alt",
                     "path": "/admin/finance/transactions",
                     "code": "admin_finance_transactions",
                     "order": 3
@@ -58,7 +57,7 @@
                 },
                 {
                     "title": "应用设置",
-                    "icon": "layui-icon layui-icon-set",
+                    "icon": "fa fa-cog",
                     "path": "/admin/finance/settings",
                     "code": "admin_finance_settings",
                     "order": 6
@@ -70,7 +69,6 @@
         {
             "title": "我的财务",
             "icon": "fa fa-credit-card",
-            "path": "/user/finance",
             "code": "user_finance_group",
             "order": 50,
             "children": [
@@ -90,7 +88,7 @@
                 },
                 {
                     "title": "资金流水",
-                    "icon": "layui-icon layui-icon-align-left",
+                    "icon": "fa fa-list-alt",
                     "path": "/user/finance/transactions",
                     "code": "user_finance_transactions",
                     "order": 3

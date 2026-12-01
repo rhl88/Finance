@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/admin.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/variables.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
+    @include('admin.partials.permission-script')
 </head>
 <body>
 <div class="pear-container">
@@ -66,16 +67,41 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-    layui.use(['table', 'form', 'jquery'], function() {
+    layui.use(['table', 'form', 'layer', 'jquery'], function() {
         var table = layui.table;
         var form = layui.form;
+        var layer = layui.layer;
         var $ = layui.jquery;
 
         $.ajaxSetup({
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            statusCode: {
+                401: function(){
+                    layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                        var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                        window.location.href = '/admin/login?redirect=' + redirect;
+                    });
+                }
             }
         });
+
+        function showAjaxError(xhr) {
+            if (xhr.status === 401) {
+                return;
+            }
+            var message = '请求失败';
+            try {
+                var body = JSON.parse(xhr.responseText || '{}');
+                if (body && body.message) {
+                    message = body.message;
+                }
+            } catch (e) {
+                message = '请求失败';
+            }
+            layer.msg(message, { icon: 2, time: 1500 });
+        }
 
         var cols = [[
             { title: 'ID', field: 'id', align: 'center', width: 80, sort: true },
@@ -87,9 +113,10 @@
             { title: '创建时间', field: 'create_time', align: 'center', width: 170 }
         ]];
 
-        table.render({
+        var inst = table.render({
             elem: '#channel-table',
             url: '/admin/finance/api/source-channels',
+            request: { pageName: 'page', limitName: 'per_page' },
             page: {
                 layout: ['count', 'prev', 'page', 'next', 'limit'],
                 groups: 5,
@@ -103,6 +130,13 @@
                 layEvent: 'refresh',
                 icon: 'layui-icon-refresh'
             }, 'filter', 'print', 'exports'],
+            done: function() {
+                $('.layui-table-body [data-permission]').each(function() {
+                    if (window.hasPermission && !window.hasPermission($(this).data('permission'))) {
+                        $(this).remove();
+                    }
+                });
+            },
             parseData: function(res) {
                 return {
                     "code": res.code === 0 ? 0 : 1,
@@ -129,14 +163,16 @@
                 success: function(res) {
                     if (res.code === 0) {
                         layer.msg('状态更新成功', { icon: 1, time: 1000 });
+                        var rowIndex = $(obj.elem).closest('tr').data('index');
+                        table.updateRow(inst, { status: obj.elem.checked ? 1 : 0 }, rowIndex);
                     } else {
                         layer.msg(res.message || '操作失败', { icon: 2, time: 1000 });
                         $(obj.elem).prop('checked', !obj.elem.checked);
                         form.render();
                     }
                 },
-                error: function() {
-                    layer.msg('请求失败', { icon: 2, time: 1000 });
+                error: function(xhr) {
+                    showAjaxError(xhr);
                     $(obj.elem).prop('checked', !obj.elem.checked);
                     form.render();
                 }

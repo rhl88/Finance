@@ -2,6 +2,7 @@
 
 namespace App\Apps\Finance\Controllers\Admin;
 
+use App\Apps\Finance\Exceptions\BusinessException;
 use App\Apps\Finance\Services\WithdrawalService;
 use App\Http\Responses\ApiResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,9 @@ class WithdrawalController extends Controller
         $this->service = $service;
     }
 
+    /**
+     * 提现单列表（支持用户、状态、资金类型、单号、时间筛选）
+     */
     public function index(Request $request)
     {
         return response()->json(
@@ -23,7 +27,10 @@ class WithdrawalController extends Controller
         );
     }
 
-    public function audit(Request $request, int $id)
+    /**
+     * 审核提现单：通过或驳回
+     */
+    public function audit(Request $request, $id)
     {
         $data = $request->validate([
             'approved' => 'required|boolean',
@@ -32,15 +39,15 @@ class WithdrawalController extends Controller
 
         try {
             $withdrawal = $this->service->audit(
-                $id,
+                (int) $id,
                 (int) auth('admin')->id(),
                 (bool) $data['approved'],
                 (string) ($data['remark'] ?? '')
             );
 
             return response()->json(ApiResponse::success($withdrawal, '审核完成'));
-        } catch (\RuntimeException $e) {
-            return response()->json(ApiResponse::error(40003, $e->getMessage()));
+        } catch (BusinessException $e) {
+            return response()->json(ApiResponse::error($e->getErrorCode(), $e->getMessage()));
         }
     }
 }

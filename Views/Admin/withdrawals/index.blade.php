@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/admin.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/variables.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
+    @include('admin.partials.permission-script')
 </head>
 <body>
 <div class="pear-container">
@@ -27,7 +28,7 @@
                 </div>
                 <div class="layui-inline">
                     <div class="layui-input-inline">
-                        <select name="currency_type_id" id="search_currency_type_id">
+                        <select name="currency_type_id" id="search_currency_type_id" lay-ignore>
                             <option value="">全部资金类型</option>
                         </select>
                     </div>
@@ -81,8 +82,8 @@
     @verbatim
     <script type="text/html" id="withdrawal-bar">
         {{# if(d.status === 0){ }}
-        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="approve">通过</a>
-        <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="reject">驳回</a>
+        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="approve" data-permission="finance.withdraw.audit">通过</a>
+        <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="reject" data-permission="finance.withdraw.audit">驳回</a>
         {{# } else { }}
         <span style="color:#999;">已处理</span>
         {{# } }}
@@ -92,14 +93,39 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-    layui.use(['table', 'form', 'jquery'], function() {
+    layui.use(['table', 'form', 'layer', 'jquery'], function() {
         var table = layui.table;
         var form = layui.form;
+        var layer = layui.layer;
         var $ = layui.jquery;
 
         $.ajaxSetup({
-            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+            statusCode: {
+                401: function(){
+                    layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                        var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                        window.location.href = '/admin/login?redirect=' + redirect;
+                    });
+                }
+            }
         });
+
+        function showAjaxError(xhr) {
+            if (xhr.status === 401) {
+                return;
+            }
+            var message = '请求失败';
+            try {
+                var body = JSON.parse(xhr.responseText || '{}');
+                if (body && body.message) {
+                    message = body.message;
+                }
+            } catch (e) {
+                message = '请求失败';
+            }
+            layer.msg(message, { icon: 2, time: 1500 });
+        }
 
         $.get('/admin/finance/api/currency-types/all', function(res) {
             if (res.code === 0 && res.data) {
@@ -109,9 +135,8 @@
                     options += '<option value="' + ct.id + '">' + ct.name + '</option>';
                 });
                 $('#search_currency_type_id').html(options);
-                form.render('select');
             }
-        });
+        }).fail(showAjaxError);
 
         var cols = [[
             { title: '提现单号', field: 'order_no', align: 'center', width: 200 },
@@ -128,6 +153,7 @@
         table.render({
             elem: '#withdrawal-table',
             url: '/admin/finance/api/withdrawals',
+            request: { pageName: 'page', limitName: 'per_page' },
             page: {
                 layout: ['count', 'prev', 'page', 'next', 'limit'],
                 groups: 5,
@@ -141,6 +167,14 @@
                 layEvent: 'refresh',
                 icon: 'layui-icon-refresh'
             }, 'filter', 'print', 'exports'],
+            done: function() {
+                // 行内审核按钮按权限隐藏
+                $('.layui-table-body a[data-permission]').each(function() {
+                    if (window.hasPermission && !window.hasPermission($(this).data('permission'))) {
+                        $(this).remove();
+                    }
+                });
+            },
             parseData: function(res) {
                 return {
                     "code": res.code === 0 ? 0 : 1,
@@ -169,9 +203,9 @@
                         layer.msg(res.message || '操作失败', { icon: 2, time: 2000 });
                     }
                 },
-                error: function() {
+                error: function(xhr) {
                     layer.close(loading);
-                    layer.msg('请求失败', { icon: 2, time: 1500 });
+                    showAjaxError(xhr);
                 }
             });
         }

@@ -2,6 +2,7 @@
 
 namespace App\Apps\Finance\Controllers\Admin;
 
+use App\Apps\Finance\Exceptions\BusinessException;
 use App\Apps\Finance\Services\PayoutAccountService;
 use App\Http\Responses\ApiResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,9 @@ class PayoutAccountController extends Controller
         $this->service = $service;
     }
 
+    /**
+     * 指定用户的收款账户列表
+     */
     public function index(Request $request)
     {
         $data = $request->validate([
@@ -27,6 +31,9 @@ class PayoutAccountController extends Controller
         );
     }
 
+    /**
+     * 为指定用户新增收款账户
+     */
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -41,19 +48,22 @@ class PayoutAccountController extends Controller
             $account = $this->service->create((int) $data['user_id'], $data);
 
             return response()->json(ApiResponse::success($account, '添加成功'));
-        } catch (\RuntimeException $e) {
-            return response()->json(ApiResponse::error(40003, $e->getMessage()));
+        } catch (BusinessException $e) {
+            return response()->json(ApiResponse::error($e->getErrorCode(), $e->getMessage()));
         }
     }
 
-    public function destroy(int $id)
+    /**
+     * 删除指定用户的收款账户
+     */
+    public function destroy($id)
     {
         try {
-            $this->service->delete($id);
+            $this->service->delete((int) $id);
 
             return response()->json(ApiResponse::success(null, '删除成功'));
-        } catch (\RuntimeException $e) {
-            return response()->json(ApiResponse::error(40003, $e->getMessage()));
+        } catch (BusinessException $e) {
+            return response()->json(ApiResponse::error($e->getErrorCode(), $e->getMessage()));
         }
     }
 }

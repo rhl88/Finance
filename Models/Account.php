@@ -21,6 +21,8 @@ class Account extends BaseModel
 
     protected $casts = [
         'status' => Status::class,
+        'create_time' => 'datetime',
+        'update_time' => 'datetime',
     ];
 
     public function user(): BelongsTo

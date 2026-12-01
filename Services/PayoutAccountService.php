@@ -2,8 +2,10 @@
 
 namespace App\Apps\Finance\Services;
 
+use App\Apps\Finance\Exceptions\BusinessException;
 use App\Apps\Finance\Models\PayoutAccount;
 use App\Http\Responses\ApiResponse;
+use Illuminate\Support\Facades\Log;
 
 class PayoutAccountService
 {
@@ -43,48 +45,63 @@ class PayoutAccountService
             ->all();
     }
 
+    /**
+     * 新增收款账户
+     */
     public function create(int $userId, array $data): array
     {
-        $type = (int) $data['type'];
-        $accountName = trim((string) $data['account_name']);
-        $accountNo = trim((string) $data['account_no']);
-        $bankName = trim((string) ($data['bank_name'] ?? ''));
+        $payload = $this->normalize($data);
 
-        if (!array_key_exists($type, PayoutAccount::typeMap())) {
-            throw new \RuntimeException('收款账户类型不正确');
-        }
-
-        if ($accountName === '') {
-            throw new \RuntimeException('请填写收款人姓名');
-        }
-
-        if ($accountNo === '') {
-            throw new \RuntimeException('请填写收款账号');
-        }
-
-        if ($type === PayoutAccount::TYPE_BANK && $bankName === '') {
-            throw new \RuntimeException('银行卡账户请填写开户银行');
-        }
-
-        $exists = PayoutAccount::where('user_id', $userId)
-            ->where('type', $type)
-            ->where('account_no', $accountNo)
-            ->exists();
-
-        if ($exists) {
-            throw new \RuntimeException('该收款账户已存在');
-        }
+        $this->assertDuplicate($userId, $payload['type'], $payload['account_no']);
 
         $account = PayoutAccount::create([
             'user_id' => $userId,
-            'type' => $type,
-            'account_name' => $accountName,
-            'account_no' => $accountNo,
-            'bank_name' => $type === PayoutAccount::TYPE_BANK ? $bankName : null,
+            'type' => $payload['type'],
+            'account_name' => $payload['account_name'],
+            'account_no' => $payload['account_no'],
+            'bank_name' => $payload['bank_name'],
             'status' => 1,
         ]);
 
+        Log::info('收款账户新增', [
+            'app' => 'finance',
+            'user_id' => $userId,
+            'account_id' => $account->id,
+            'type' => $payload['type'],
+        ]);
+
         return $this->format($account);
+    }
+
+    /**
+     * 编辑收款账户（仅允许操作本人账户）
+     */
+    public function update(int $id, int $userId, array $data): array
+    {
+        $account = PayoutAccount::where('user_id', $userId)->find($id);
+
+        if (!$account) {
+            throw new BusinessException(40001, '收款账户不存在或无权操作');
+        }
+
+        $payload = $this->normalize($data);
+
+        $this->assertDuplicate($userId, $payload['type'], $payload['account_no'], (int) $account->id);
+
+        $account->type = $payload['type'];
+        $account->account_name = $payload['account_name'];
+        $account->account_no = $payload['account_no'];
+        $account->bank_name = $payload['bank_name'];
+        $account->save();
+
+        Log::info('收款账户修改', [
+            'app' => 'finance',
+            'user_id' => $userId,
+            'account_id' => $account->id,
+            'type' => $payload['type'],
+        ]);
+
+        return $this->format($account->fresh());
     }
 
     /**
@@ -95,16 +112,77 @@ class PayoutAccountService
         $account = PayoutAccount::find($id);
 
         if (!$account) {
-            throw new \RuntimeException('收款账户不存在');
+            throw new BusinessException(40001, '收款账户不存在');
         }
 
         if ($userId !== null && (int) $account->user_id !== $userId) {
-            throw new \RuntimeException('无权操作该收款账户');
+            throw new BusinessException(40001, '无权操作该收款账户');
         }
 
         $account->delete();
+
+        Log::info('收款账户删除', [
+            'app' => 'finance',
+            'user_id' => $account->user_id,
+            'account_id' => $id,
+        ]);
     }
 
+    /**
+     * 入参校验与规范化：类型合法、必填非空、银行卡必须有开户行
+     */
+    protected function normalize(array $data): array
+    {
+        $type = (int) ($data['type'] ?? 0);
+        $accountName = trim((string) ($data['account_name'] ?? ''));
+        $accountNo = trim((string) ($data['account_no'] ?? ''));
+        $bankName = trim((string) ($data['bank_name'] ?? ''));
+
+        if (!array_key_exists($type, PayoutAccount::typeMap())) {
+            throw new BusinessException(40001, '收款账户类型不正确');
+        }
+
+        if ($accountName === '') {
+            throw new BusinessException(40001, '请填写收款人姓名');
+        }
+
+        if ($accountNo === '') {
+            throw new BusinessException(40001, '请填写收款账号');
+        }
+
+        if ($type === PayoutAccount::TYPE_BANK && $bankName === '') {
+            throw new BusinessException(40001, '银行卡账户请填写开户银行');
+        }
+
+        return [
+            'type' => $type,
+            'account_name' => $accountName,
+            'account_no' => $accountNo,
+            'bank_name' => $type === PayoutAccount::TYPE_BANK ? $bankName : null,
+        ];
+    }
+
+    /**
+     * 同一用户同类型账号不可重复（编辑时排除自身）
+     */
+    protected function assertDuplicate(int $userId, int $type, string $accountNo, ?int $exceptId = null): void
+    {
+        $query = PayoutAccount::where('user_id', $userId)
+            ->where('type', $type)
+            ->where('account_no', $accountNo);
+
+        if ($exceptId !== null) {
+            $query->where('id', '!=', $exceptId);
+        }
+
+        if ($query->exists()) {
+            throw new BusinessException(40002, '该收款账户已存在');
+        }
+    }
+
+    /**
+     * 收款账户输出结构（手动构建 JSON，日期按统一格式显式输出）
+     */
     public function format(PayoutAccount $account): array
     {
         $user = $account->user;

@@ -26,5 +26,7 @@ class CurrencyType extends BaseModel
         'status' => Status::class,
         'precision' => 'integer',
         'sort' => 'integer',
+        'create_time' => 'datetime',
+        'update_time' => 'datetime',
     ];
 }

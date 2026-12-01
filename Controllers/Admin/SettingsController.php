@@ -16,6 +16,9 @@ class SettingsController extends Controller
         $this->service = $service;
     }
 
+    /**
+     * 读取应用设置（当前仅资金提现开关）
+     */
     public function show()
     {
         return response()->json(ApiResponse::success([
@@ -23,6 +26,9 @@ class SettingsController extends Controller
         ]));
     }
 
+    /**
+     * 保存应用设置
+     */
     public function update(Request $request)
     {
         $data = $request->validate([

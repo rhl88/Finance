@@ -39,7 +39,7 @@
         color: #aaa;
     }
     .account-form { padding: 20px 20px 0 0; }
-    .account-form .layui-form-label { width: 90px; }
+    .account-form .layui-form-label { white-space: nowrap; }
     </style>
 </head>
 <body>
@@ -65,7 +65,8 @@
             </div>
 
             <script type="text/html" id="user-account-bar">
-                <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+                <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fa fa-edit"></i> 编辑</a>
+                <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del"><i class="fa fa-trash"></i> 删除</a>
             </script>
 
             <table id="user-account-table" lay-filter="user-account-table"></table>
@@ -76,14 +77,40 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-layui.use(['table', 'form', 'jquery'], function(){
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
     var table = layui.table;
     var form = layui.form;
+    var layer = layui.layer;
     var $ = layui.jquery;
 
     $.ajaxSetup({
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        statusCode: {
+            401: function(){
+                layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                    var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                    window.location.href = '/user/login?redirect=' + redirect;
+                });
+            }
+        }
     });
+
+    // 统一错误提示：解析后端 message，401 交给全局 statusCode 处理
+    function showAjaxError(xhr) {
+        if (xhr.status === 401) {
+            return;
+        }
+        var message = '请求失败';
+        try {
+            var body = JSON.parse(xhr.responseText || '{}');
+            if (body && body.message) {
+                message = body.message;
+            }
+        } catch (e) {
+            message = '请求失败';
+        }
+        layer.msg(message, { icon: 2, time: 1500 });
+    }
 
     var balanceList = [];
     var payoutAccounts = [];
@@ -91,6 +118,7 @@ layui.use(['table', 'form', 'jquery'], function(){
     var currentAccountIndex = null;
     var currentWithdrawIndex = null;
     var accountTableRendered = false;
+    var editingAccountId = 0;
 
     // 余额统计卡片
     function loadBalances() {
@@ -118,7 +146,7 @@ layui.use(['table', 'form', 'jquery'], function(){
                 html = '<div style="text-align:center;color:#999;padding:20px;width:100%">暂无财务数据</div>';
             }
             $('#balanceLine').html(html);
-        });
+        }).fail(showAjaxError);
     }
 
     // 功能开关：开启提现后才显示账户管理
@@ -134,7 +162,7 @@ layui.use(['table', 'form', 'jquery'], function(){
             } else {
                 $('#accountCard').hide();
             }
-        });
+        }).fail(showAjaxError);
     }
 
     function renderAccountTable() {
@@ -143,13 +171,14 @@ layui.use(['table', 'form', 'jquery'], function(){
                 elem: '#user-account-table',
                 url: '/api/user/finance/payout-accounts',
                 page: false,
+                request: { pageName: 'page', limitName: 'per_page' },
                 cols: [[
                     { title: '账户类型', field: 'type_name', align: 'center', width: 100 },
                     { title: '收款人', field: 'account_name', align: 'center', width: 120 },
                     { title: '收款账号', field: 'account_no_masked', align: 'center', minWidth: 200 },
                     { title: '开户银行', field: 'bank_name', align: 'center', width: 140 },
                     { title: '添加时间', field: 'create_time', align: 'center', width: 170 },
-                    { title: '操作', toolbar: '#user-account-bar', align: 'center', width: 90, fixed: 'right' }
+                    { title: '操作', toolbar: '#user-account-bar', align: 'center', width: 130, fixed: 'right' }
                 ]],
                 skin: false,
                 defaultToolbar: [],
@@ -169,45 +198,69 @@ layui.use(['table', 'form', 'jquery'], function(){
         }
     }
 
+    // 账户表单（新增 / 编辑共用）
+    function buildAccountForm(data) {
+        data = data || {};
+        var type = parseInt(data.type || 1, 10);
+        var options = [
+            { value: 1, label: '银行卡' },
+            { value: 2, label: '微信' },
+            { value: 3, label: '支付宝' }
+        ];
+        var typeOptions = '';
+        $.each(options, function(i, item){
+            typeOptions += '<option value="' + item.value + '"' + (type === item.value ? ' selected' : '') + '>' + item.label + '</option>';
+        });
+
+        return '<div class="account-form"><form class="layui-form" lay-filter="accountForm">'
+            + '<div class="layui-form-item"><label class="layui-form-label">账户类型</label><div class="layui-input-block">'
+            + '<select name="type" lay-filter="accountType" lay-ignore>' + typeOptions + '</select></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">收款人</label><div class="layui-input-block">'
+            + '<input type="text" name="account_name" value="' + escapeHtml(data.account_name || '') + '" lay-verify="required" placeholder="请填写收款人姓名/账户名" class="layui-input"></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">收款账号</label><div class="layui-input-block">'
+            + '<input type="text" name="account_no" value="' + escapeHtml(data.account_no || '') + '" lay-verify="required" placeholder="银行卡号/微信号/支付宝账号" class="layui-input"></div></div>'
+            + '<div class="layui-form-item"' + (type === 1 ? '' : ' style="display:none;"') + ' id="accountBankItem"><label class="layui-form-label">开户银行</label><div class="layui-input-block">'
+            + '<input type="text" name="bank_name" value="' + escapeHtml(data.bank_name || '') + '" placeholder="请填写开户银行" class="layui-input"></div></div>'
+            + '<div class="layui-form-item"><div class="layui-input-block" style="text-align:right;">'
+            + '<button type="button" class="layui-btn layui-btn-primary" id="accountCancel">取消</button>'
+            + '<button class="layui-btn layui-btn-normal" lay-submit lay-filter="accountSave">保存</button>'
+            + '</div></div></form></div>';
+    }
+
+    function escapeHtml(value) {
+        return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function openAccountForm(data) {
+        editingAccountId = data && data.id ? parseInt(data.id, 10) : 0;
+
+        currentAccountIndex = layer.open({
+            type: 1,
+            title: editingAccountId ? '编辑收款账户' : '增加收款账户',
+            area: ['460px', '430px'],
+            shade: [0.5, '#000'],
+            shadeClose: 0,
+            closeBtn: 1,
+            content: buildAccountForm(data)
+        });
+    }
+
     // 增加账户
     $('#btnAddAccount').on('click', function(){
         if (!withdrawEnabled) {
             layer.msg('提现功能未开启', { icon: 2 });
             return;
         }
-
-        var html = '<div class="account-form"><form class="layui-form" lay-filter="accountForm">'
-            + '<div class="layui-form-item"><label class="layui-form-label">账户类型</label><div class="layui-input-block">'
-            + '<select name="type" lay-filter="accountType">'
-            + '<option value="1">银行卡</option><option value="2">微信</option><option value="3">支付宝</option>'
-            + '</select></div></div>'
-            + '<div class="layui-form-item"><label class="layui-form-label">收款人</label><div class="layui-input-block">'
-            + '<input type="text" name="account_name" lay-verify="required" placeholder="请填写收款人姓名/账户名" class="layui-input"></div></div>'
-            + '<div class="layui-form-item"><label class="layui-form-label">收款账号</label><div class="layui-input-block">'
-            + '<input type="text" name="account_no" lay-verify="required" placeholder="银行卡号/微信号/支付宝账号" class="layui-input"></div></div>'
-            + '<div class="layui-form-item" id="accountBankItem"><label class="layui-form-label">开户银行</label><div class="layui-input-block">'
-            + '<input type="text" name="bank_name" placeholder="请填写开户银行" class="layui-input"></div></div>'
-            + '<div class="layui-form-item"><div class="layui-input-block" style="text-align:right;">'
-            + '<button type="button" class="layui-btn layui-btn-primary" id="accountCancel">取消</button>'
-            + '<button class="layui-btn layui-btn-normal" lay-submit lay-filter="accountSave">保存</button>'
-            + '</div></div></form></div>';
-
-        currentAccountIndex = layer.open({
-            type: 1,
-            title: '增加收款账户',
-            area: ['460px', '430px'],
-            content: html
-        });
-
-        form.render();
+        openAccountForm(null);
     });
 
     $(document).on('click', '#accountCancel', function(){
         layer.close(currentAccountIndex);
     });
 
-    form.on('select(accountType)', function(data){
-        if (data.value === '1') {
+    // 原生 select（lay-ignore）联动开户银行
+    $(document).on('change', '.account-form select[name=type]', function(){
+        if ($(this).val() === '1') {
             $('#accountBankItem').show();
         } else {
             $('#accountBankItem').hide();
@@ -216,29 +269,37 @@ layui.use(['table', 'form', 'jquery'], function(){
     });
 
     form.on('submit(accountSave)', function(data){
+        var btn = $(data.elem);
+        if (btn.hasClass('layui-btn-disabled')) {
+            return false;
+        }
+        btn.addClass('layui-btn-disabled').attr('disabled', true);
+
         var payload = {
-            type: data.field.type,
-            account_name: data.field.account_name,
-            account_no: data.field.account_no,
-            bank_name: data.field.bank_name || ''
+            type: $('select[name=type]').val(),
+            account_name: $.trim($('input[name=account_name]').val()),
+            account_no: $.trim($('input[name=account_no]').val()),
+            bank_name: $.trim($('input[name=bank_name]').val()) || ''
         };
+
         $.ajax({
-            url: '/api/user/finance/payout-accounts',
-            type: 'POST',
+            url: editingAccountId ? '/api/user/finance/payout-accounts/' + editingAccountId : '/api/user/finance/payout-accounts',
+            type: editingAccountId ? 'PUT' : 'POST',
             dataType: 'json',
             contentType: 'application/json',
             data: JSON.stringify(payload),
             success: function(res){
                 if (res.code === 0) {
                     layer.close(currentAccountIndex);
-                    layer.msg('添加成功', { icon: 1, time: 1200 });
+                    layer.msg(editingAccountId ? '保存成功' : '添加成功', { icon: 1, time: 1200 });
                     table.reload('user-account-table');
                 } else {
-                    layer.msg(res.message || '添加失败', { icon: 2, time: 1500 });
+                    layer.msg(res.message || '保存失败', { icon: 2, time: 1500 });
                 }
             },
-            error: function(){
-                layer.msg('请求失败', { icon: 2, time: 1500 });
+            error: showAjaxError,
+            complete: function(){
+                btn.removeClass('layui-btn-disabled').removeAttr('disabled');
             }
         });
         return false;
@@ -280,10 +341,10 @@ layui.use(['table', 'form', 'jquery'], function(){
 
         var html = '<div class="account-form"><form class="layui-form" lay-filter="withdrawForm">'
             + '<div class="layui-form-item"><label class="layui-form-label">资金类型</label><div class="layui-input-block">'
-            + '<select name="currency_type_id" lay-filter="withdrawType" lay-verify="required">'
+            + '<select name="currency_type_id" lay-filter="withdrawType" lay-verify="required" lay-ignore>'
             + '<option value="">请选择资金类型</option>' + typeOptions + '</select></div></div>'
             + '<div class="layui-form-item"><label class="layui-form-label">到账账户</label><div class="layui-input-block">'
-            + '<select name="payout_account_id" lay-verify="required">'
+            + '<select name="payout_account_id" lay-verify="required" lay-ignore>'
             + '<option value="">请选择收款账户</option>' + accountOptions + '</select></div></div>'
             + '<div class="layui-form-item"><label class="layui-form-label">提现金额</label><div class="layui-input-block">'
             + '<input type="number" name="amount" step="0.01" min="0.01" lay-verify="required" placeholder="请输入提现金额" class="layui-input">'
@@ -299,18 +360,20 @@ layui.use(['table', 'form', 'jquery'], function(){
             type: 1,
             title: '资金提现',
             area: ['480px', '470px'],
+            shade: [0.5, '#000'],
+            shadeClose: 0,
+            closeBtn: 1,
             content: html
         });
-
-        form.render();
     });
 
     $(document).on('click', '#withdrawCancel', function(){
         layer.close(currentWithdrawIndex);
     });
 
-    form.on('select(withdrawType)', function(data){
-        var balance = $(data.elem).find('option:selected').data('balance');
+    // 原生 select（lay-ignore）联动可用余额提示
+    $(document).on('change', '.account-form select[name=currency_type_id]', function(){
+        var balance = $(this).find('option:selected').data('balance');
         if (balance !== undefined && balance !== '') {
             $('#withdrawBalanceTip').html('当前可用余额：<b style="color:#1e9fff;">' + balance + '</b>，申请提交后立即扣减');
         } else {
@@ -319,9 +382,25 @@ layui.use(['table', 'form', 'jquery'], function(){
     });
 
     form.on('submit(withdrawSave)', function(data){
-        var amount = parseFloat(data.field.amount || 0);
+        var btn = $(data.elem);
+        if (btn.hasClass('layui-btn-disabled')) {
+            return false;
+        }
+
+        var amount = parseFloat($('input[name=amount]').val() || 0);
         if (!amount || amount <= 0) {
             layer.msg('请输入正确的提现金额', { icon: 2 });
+            return false;
+        }
+
+        var currencyTypeId = $('select[name=currency_type_id]').val();
+        var payoutAccountId = $('select[name=payout_account_id]').val();
+        if (!currencyTypeId) {
+            layer.msg('请选择资金类型', { icon: 2 });
+            return false;
+        }
+        if (!payoutAccountId) {
+            layer.msg('请选择收款账户', { icon: 2 });
             return false;
         }
 
@@ -331,6 +410,7 @@ layui.use(['table', 'form', 'jquery'], function(){
             return false;
         }
 
+        btn.addClass('layui-btn-disabled').attr('disabled', true);
         var loading = layer.load();
         $.ajax({
             url: '/api/user/finance/withdrawals',
@@ -338,10 +418,10 @@ layui.use(['table', 'form', 'jquery'], function(){
             dataType: 'json',
             contentType: 'application/json',
             data: JSON.stringify({
-                currency_type_id: data.field.currency_type_id,
-                payout_account_id: data.field.payout_account_id,
+                currency_type_id: currencyTypeId,
+                payout_account_id: payoutAccountId,
                 amount: amount,
-                remark: data.field.remark || ''
+                remark: $.trim($('textarea[name=remark]').val() || '')
             }),
             success: function(res){
                 layer.close(loading);
@@ -354,16 +434,28 @@ layui.use(['table', 'form', 'jquery'], function(){
                     layer.msg(res.message || '提交失败', { icon: 2, time: 2000 });
                 }
             },
-            error: function(){
+            error: function(xhr){
                 layer.close(loading);
-                layer.msg('请求失败', { icon: 2, time: 1500 });
+                showAjaxError(xhr);
+            },
+            complete: function(){
+                btn.removeClass('layui-btn-disabled').removeAttr('disabled');
             }
         });
         return false;
     });
 
-    // 删除收款账户
+    // 行内操作：编辑 / 删除
     table.on('tool(user-account-table)', function(obj){
+        if (obj.event === 'edit') {
+            if (!withdrawEnabled) {
+                layer.msg('提现功能未开启', { icon: 2 });
+                return;
+            }
+            openAccountForm(obj.data);
+            return;
+        }
+
         if (obj.event === 'del') {
             layer.confirm('确认删除该收款账户？', { icon: 3, title: '删除确认' }, function(index){
                 layer.close(index);
@@ -379,9 +471,7 @@ layui.use(['table', 'form', 'jquery'], function(){
                             layer.msg(res.message || '删除失败', { icon: 2, time: 1500 });
                         }
                     },
-                    error: function(){
-                        layer.msg('请求失败', { icon: 2, time: 1500 });
-                    }
+                    error: showAjaxError
                 });
             });
         }

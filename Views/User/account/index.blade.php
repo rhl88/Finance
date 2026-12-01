@@ -25,12 +25,37 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-layui.use(['jquery'], function(){
+layui.use(['jquery', 'layer'], function(){
     var $ = layui.jquery;
+    var layer = layui.layer;
 
     $.ajaxSetup({
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        statusCode: {
+            401: function(){
+                layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                    var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                    window.location.href = '/user/login?redirect=' + redirect;
+                });
+            }
+        }
     });
+
+    function showAjaxError(xhr) {
+        if (xhr.status === 401) {
+            return;
+        }
+        var message = '请求失败';
+        try {
+            var body = JSON.parse(xhr.responseText || '{}');
+            if (body && body.message) {
+                message = body.message;
+            }
+        } catch (e) {
+            message = '请求失败';
+        }
+        layer.msg(message, { icon: 2, time: 1500 });
+    }
 
     $.get('/api/user/finance/accounts', function(res){
         if(res.code === 0 && res.data && res.data.balances){
@@ -52,7 +77,7 @@ layui.use(['jquery'], function(){
             }
             $('#balance-cards').html(html);
         }
-    });
+    }).fail(showAjaxError);
 
     $('#btnTransactions').on('click', function(){
         parent.PearAdmin.changePage({

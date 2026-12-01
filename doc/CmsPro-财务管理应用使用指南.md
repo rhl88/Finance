@@ -1,7 +1,7 @@
 # CmsPro 财务管理应用 · 使用指南
 
-> 版本：1.0.0 | 更新日期：2026-08-13
-> 应用版本：1.1.1 | 应用 ID：`finance`
+> 版本：1.1.5 | 更新日期：2026-12-01
+> 应用版本：1.1.5 | 应用 ID：`finance`
 
 > 本指南帮助开发者快速安装、运行和验证财务管理应用。
 
@@ -39,7 +39,7 @@
 | 来源渠道 | `app_finance_source_channels` 表中新增 `admin`、`system` 两条记录 |
 | 后台菜单 | 「财务管理」顶级菜单及 6 个子菜单（资金类型/资金账户/资金流水/提现管理/来源渠道/应用设置） |
 | 用户菜单 | 「我的财务」父级菜单及 3 个子菜单（我的财务/我的资金/资金流水） |
-| 权限 | `admin_permissions` 表中新增 8 条权限记录 |
+| 权限 | `admin_permissions` 表中新增 8 条权限记录：`finance.manage` / `finance.account.view` / `finance.account.adjust` / `finance.currency_type.manage` / `finance.transaction.view` / `finance.withdraw.view` / `finance.withdraw.audit` / `finance.setting.manage`，由 `AdminPermission` 中间件按接口分组校验 |
 
 ---
 
@@ -100,7 +100,8 @@
 | 资金类型 | GET | `/api/user/finance/currency-types` | 需登录，返回资金类型列表 |
 | 功能开关 | GET | `/api/user/finance/settings` | 返回 `withdraw_enabled`，控制账户管理区域显示 |
 | 收款账户列表 | GET | `/api/user/finance/payout-accounts` | 需登录，返回当前用户收款账户 |
-| 增加收款账户 | POST | `/api/user/finance/payout-accounts` | 类型 1-银行卡/2-微信/3-支付宝，同类型账号不可重复 |
+| 增加收款账户 | POST | `/api/user/finance/payout-accounts` | 类型 1-银行卡/2-微信/3-支付宝，同类型账号不可重复；「我的财务」概览页「新增收款账户」按钮 |
+| 编辑收款账户 | PUT | `/api/user/finance/payout-accounts/{id}` | 回填并修改账号信息，只能编辑本人账户；概览页账户表操作列「编辑」按钮 |
 | 删除收款账户 | DELETE | `/api/user/finance/payout-accounts/{id}` | 只能删除本人账户 |
 | 提交提现 | POST | `/api/user/finance/withdrawals` | 申请即扣余额，生成待审核提现单；余额不足返回错误 |
 | 我的提现记录 | GET | `/api/user/finance/withdrawals` | 需登录，返回当前用户提现单 |

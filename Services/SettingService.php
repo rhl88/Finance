@@ -4,6 +4,7 @@ namespace App\Apps\Finance\Services;
 
 use App\Models\ConfigGroup;
 use App\Models\ConfigItem;
+use Illuminate\Support\Facades\Log;
 
 class SettingService
 {
@@ -26,6 +27,7 @@ class SettingService
      */
     public function saveWithdrawEnabled(bool $enabled): void
     {
+        $previous = $this->withdrawEnabled();
         $groupId = $this->ensureGroup();
 
         ConfigItem::updateOrCreate(
@@ -40,6 +42,13 @@ class SettingService
                 'status' => 1,
             ]
         );
+
+        Log::info('资金提现开关变更', [
+            'app' => 'finance',
+            'admin_id' => (int) auth('admin')->id(),
+            'before' => $previous,
+            'after' => $enabled,
+        ]);
     }
 
     /**

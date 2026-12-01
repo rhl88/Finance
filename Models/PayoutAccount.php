@@ -30,6 +30,8 @@ class PayoutAccount extends BaseModel
     protected $casts = [
         'status' => Status::class,
         'type' => 'integer',
+        'create_time' => 'datetime',
+        'update_time' => 'datetime',
     ];
 
     public function user(): BelongsTo

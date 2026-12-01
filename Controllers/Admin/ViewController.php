@@ -43,7 +43,7 @@ class ViewController extends Controller
 
     public function withdrawalIndex()
     {
-        return view('finance::Admin.withdrawal.index');
+        return view('finance::Admin.withdrawals.index');
     }
 
     public function settingsIndex()

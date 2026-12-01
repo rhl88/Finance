@@ -2,6 +2,7 @@
 
 namespace App\Apps\Finance\Controllers\User;
 
+use App\Apps\Finance\Exceptions\BusinessException;
 use App\Apps\Finance\Services\WithdrawalService;
 use App\Http\Responses\ApiResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,9 @@ class WithdrawalController extends Controller
         $this->service = $service;
     }
 
+    /**
+     * 当前用户的提现记录
+     */
     public function index(Request $request)
     {
         return response()->json(
@@ -23,6 +27,9 @@ class WithdrawalController extends Controller
         );
     }
 
+    /**
+     * 提交提现申请（申请即扣减余额）
+     */
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -36,8 +43,8 @@ class WithdrawalController extends Controller
             $withdrawal = $this->service->create((int) auth()->id(), $data);
 
             return response()->json(ApiResponse::success($withdrawal, '提现申请已提交'));
-        } catch (\RuntimeException $e) {
-            return response()->json(ApiResponse::error(40003, $e->getMessage()));
+        } catch (BusinessException $e) {
+            return response()->json(ApiResponse::error($e->getErrorCode(), $e->getMessage()));
         }
     }
 }

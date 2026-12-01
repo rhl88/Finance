@@ -2,11 +2,13 @@
 
 namespace App\Apps\Finance\Services;
 
+use App\Apps\Finance\Exceptions\BusinessException;
 use App\Apps\Finance\Models\CurrencyType;
 use App\Apps\Finance\Models\PayoutAccount;
 use App\Apps\Finance\Models\Withdrawal;
 use App\Http\Responses\ApiResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class WithdrawalService
 {
@@ -30,7 +32,7 @@ class WithdrawalService
     public function create(int $userId, array $data): array
     {
         if (!$this->settingService->withdrawEnabled()) {
-            throw new \RuntimeException('提现功能未开启');
+            throw new BusinessException(40001, '提现功能未开启');
         }
 
         $currencyTypeId = (int) ($data['currency_type_id'] ?? 0);
@@ -40,27 +42,27 @@ class WithdrawalService
 
         $currencyType = CurrencyType::find($currencyTypeId);
         if (!$currencyType || $currencyType->status->value !== 1) {
-            throw new \RuntimeException('请选择可用的资金类型');
+            throw new BusinessException(40001, '请选择可用的资金类型');
         }
 
         $payoutAccount = PayoutAccount::where('user_id', $userId)
             ->where('status', 1)
             ->find($payoutAccountId);
         if (!$payoutAccount) {
-            throw new \RuntimeException('请选择有效的收款账户');
+            throw new BusinessException(40001, '请选择有效的收款账户');
         }
 
         if ($amount <= 0) {
-            throw new \RuntimeException('提现金额必须大于 0');
+            throw new BusinessException(40001, '提现金额必须大于 0');
         }
 
         $precision = (int) ($currencyType->precision ?? 2);
         if (abs(round($amount, $precision) - $amount) > 0.0000001) {
-            throw new \RuntimeException('提现金额最多保留 ' . $precision . ' 位小数');
+            throw new BusinessException(40001, '提现金额最多保留 ' . $precision . ' 位小数');
         }
 
         if (mb_strlen($remark) > 200) {
-            throw new \RuntimeException('备注不能超过 200 个字符');
+            throw new BusinessException(40001, '备注不能超过 200 个字符');
         }
 
         $accountSnapshot = json_encode([
@@ -71,34 +73,59 @@ class WithdrawalService
             'bank_name' => $payoutAccount->bank_name,
         ], JSON_UNESCAPED_UNICODE);
 
-        return DB::transaction(function () use ($userId, $currencyTypeId, $payoutAccountId, $amount, $remark, $currencyType, $accountSnapshot) {
-            $orderNo = $this->generateOrderNo();
+        try {
+            return DB::transaction(function () use ($userId, $currencyTypeId, $payoutAccountId, $amount, $remark, $currencyType, $accountSnapshot) {
+                $orderNo = $this->generateOrderNo();
 
-            $withdrawal = Withdrawal::create([
-                'order_no' => $orderNo,
+                $withdrawal = Withdrawal::create([
+                    'order_no' => $orderNo,
+                    'user_id' => $userId,
+                    'currency_type_id' => $currencyTypeId,
+                    'payout_account_id' => $payoutAccountId,
+                    'amount' => $amount,
+                    'fee' => 0,
+                    'actual_amount' => $amount,
+                    'status' => Withdrawal::STATUS_PENDING,
+                    'account_snapshot' => $accountSnapshot,
+                    'remark' => $remark !== '' ? $remark : null,
+                ]);
+
+                // 申请即扣：余额不足时抛异常，整体回滚
+                $this->accountService->deduct(
+                    $userId,
+                    $currencyTypeId,
+                    $amount,
+                    'withdraw',
+                    $orderNo,
+                    '提现申请，单号 ' . $orderNo . '（' . $currencyType->name . '）'
+                );
+
+                Log::info('提现申请成功', [
+                    'app' => 'finance',
+                    'order_no' => $orderNo,
+                    'user_id' => $userId,
+                    'currency_type_id' => $currencyTypeId,
+                    'amount' => $amount,
+                ]);
+
+                return $this->format($withdrawal->fresh());
+            });
+        } catch (\RuntimeException $e) {
+            Log::warning('提现申请失败', [
+                'app' => 'finance',
                 'user_id' => $userId,
                 'currency_type_id' => $currencyTypeId,
-                'payout_account_id' => $payoutAccountId,
                 'amount' => $amount,
-                'fee' => 0,
-                'actual_amount' => $amount,
-                'status' => Withdrawal::STATUS_PENDING,
-                'account_snapshot' => $accountSnapshot,
-                'remark' => $remark !== '' ? $remark : null,
+                'reason' => $e->getMessage(),
             ]);
 
-            // 申请即扣：余额不足时抛异常，整体回滚
-            $this->accountService->deduct(
-                $userId,
-                $currencyTypeId,
-                $amount,
-                'withdraw',
-                $orderNo,
-                '提现申请，单号 ' . $orderNo . '（' . $currencyType->name . '）'
-            );
+            if ($e instanceof BusinessException) {
+                throw $e;
+            }
 
-            return $this->format($withdrawal->fresh());
-        });
+            // 余额不足等存量业务异常统一按参数/业务校验失败返回
+            throw new BusinessException(40001, $e->getMessage());
+        }
     }
 
     /**
@@ -162,46 +189,76 @@ class WithdrawalService
 
     /**
      * 审核提现单：通过则不退回资金，驳回则原额退回并记流水
+     *
+     * 状态读取与更新在事务内加行锁，避免并发审核重复退款。
      */
     public function audit(int $id, int $adminId, bool $approved, string $remark = ''): array
     {
-        $withdrawal = Withdrawal::find($id);
-
-        if (!$withdrawal) {
-            throw new \RuntimeException('提现单不存在');
-        }
-
-        if ((int) $withdrawal->status !== Withdrawal::STATUS_PENDING) {
-            throw new \RuntimeException('该提现单已处理，不能重复审核');
-        }
-
         if (mb_strlen($remark) > 200) {
-            throw new \RuntimeException('审核备注不能超过 200 个字符');
+            throw new BusinessException(40001, '审核备注不能超过 200 个字符');
         }
 
-        return DB::transaction(function () use ($withdrawal, $adminId, $approved, $remark) {
-            if (!$approved) {
-                // 驳回：重新记一笔入账，退回申请时扣减的金额
-                $this->accountService->recharge(
-                    (int) $withdrawal->user_id,
-                    (int) $withdrawal->currency_type_id,
-                    (float) $withdrawal->amount,
-                    'withdraw_refund',
-                    $withdrawal->order_no,
-                    '提现驳回退回，单号 ' . $withdrawal->order_no
-                );
+        try {
+            return DB::transaction(function () use ($id, $adminId, $approved, $remark) {
+                $withdrawal = Withdrawal::where('id', $id)->lockForUpdate()->first();
+
+                if (!$withdrawal) {
+                    throw new BusinessException(40001, '提现单不存在');
+                }
+
+                if ((int) $withdrawal->status !== Withdrawal::STATUS_PENDING) {
+                    throw new BusinessException(40002, '该提现单已处理，不能重复审核');
+                }
+
+                if (!$approved) {
+                    // 驳回：重新记一笔入账，退回申请时扣减的金额
+                    $this->accountService->recharge(
+                        (int) $withdrawal->user_id,
+                        (int) $withdrawal->currency_type_id,
+                        (float) $withdrawal->amount,
+                        'withdraw_refund',
+                        $withdrawal->order_no,
+                        '提现驳回退回，单号 ' . $withdrawal->order_no
+                    );
+                }
+
+                $withdrawal->status = $approved ? Withdrawal::STATUS_APPROVED : Withdrawal::STATUS_REJECTED;
+                $withdrawal->audit_admin_id = $adminId;
+                $withdrawal->audit_time = now();
+                $withdrawal->audit_remark = $remark !== '' ? $remark : null;
+                $withdrawal->save();
+
+                Log::info('提现审核完成', [
+                    'app' => 'finance',
+                    'withdrawal_id' => $withdrawal->id,
+                    'order_no' => $withdrawal->order_no,
+                    'admin_id' => $adminId,
+                    'approved' => $approved,
+                    'amount' => (float) $withdrawal->amount,
+                ]);
+
+                return $this->format($withdrawal->fresh());
+            });
+        } catch (\RuntimeException $e) {
+            Log::warning('提现审核失败', [
+                'app' => 'finance',
+                'withdrawal_id' => $id,
+                'admin_id' => $adminId,
+                'approved' => $approved,
+                'reason' => $e->getMessage(),
+            ]);
+
+            if ($e instanceof BusinessException) {
+                throw $e;
             }
 
-            $withdrawal->status = $approved ? Withdrawal::STATUS_APPROVED : Withdrawal::STATUS_REJECTED;
-            $withdrawal->audit_admin_id = $adminId;
-            $withdrawal->audit_time = now();
-            $withdrawal->audit_remark = $remark !== '' ? $remark : null;
-            $withdrawal->save();
-
-            return $this->format($withdrawal->fresh());
-        });
+            throw new BusinessException(40001, $e->getMessage());
+        }
     }
 
+    /**
+     * 提现单输出结构（手动构建 JSON，日期按统一格式显式输出）
+     */
     public function format(Withdrawal $withdrawal): array
     {
         $user = $withdrawal->user;

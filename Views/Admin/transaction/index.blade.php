@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/admin.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/variables.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
+    @include('admin.partials.permission-script')
 </head>
 <body>
 <div class="pear-container">
@@ -17,7 +18,7 @@
             <form class="layui-form" action="">
                 <div class="layui-inline">
                     <div class="layui-input-inline">
-                        <select name="currency_type_id" id="search_currency_type_id">
+                        <select name="currency_type_id" id="search_currency_type_id" lay-ignore>
                             <option value="">全部资金类型</option>
                         </select>
                     </div>
@@ -90,10 +91,11 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-    layui.use(['table', 'form', 'laydate', 'jquery'], function() {
+    layui.use(['table', 'form', 'laydate', 'layer', 'jquery'], function() {
         var table = layui.table;
         var form = layui.form;
         var laydate = layui.laydate;
+        var layer = layui.layer;
         var $ = layui.jquery;
 
         laydate.render({ elem: '#startDate' });
@@ -102,8 +104,32 @@
         $.ajaxSetup({
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            statusCode: {
+                401: function(){
+                    layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                        var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                        window.location.href = '/admin/login?redirect=' + redirect;
+                    });
+                }
             }
         });
+
+        function showAjaxError(xhr) {
+            if (xhr.status === 401) {
+                return;
+            }
+            var message = '请求失败';
+            try {
+                var body = JSON.parse(xhr.responseText || '{}');
+                if (body && body.message) {
+                    message = body.message;
+                }
+            } catch (e) {
+                message = '请求失败';
+            }
+            layer.msg(message, { icon: 2, time: 1500 });
+        }
 
         $.get('/admin/finance/api/currency-types/all', function(res) {
             if (res.code === 0 && res.data) {
@@ -113,9 +139,8 @@
                     options += '<option value="' + ct.id + '">' + ct.name + '</option>';
                 });
                 $('#search_currency_type_id').html(options);
-                form.render('select');
             }
-        });
+        }).fail(showAjaxError);
 
         var cols = [[
             { title: 'ID', field: 'id', align: 'center', width: 80, sort: true },
@@ -133,6 +158,7 @@
         table.render({
             elem: '#transaction-table',
             url: '/admin/finance/api/transactions',
+            request: { pageName: 'page', limitName: 'per_page' },
             page: {
                 layout: ['count', 'prev', 'page', 'next', 'limit'],
                 groups: 5,

@@ -1,0 +1,11 @@
+.env
+.env.*
+*.log
+*.bak
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+/vendor/
+/node_modules/
+/storage/

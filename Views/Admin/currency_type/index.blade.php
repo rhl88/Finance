@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/admin.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/variables.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
+    @include('admin.partials.permission-script')
 </head>
 <body>
 <div class="pear-container">
@@ -19,7 +20,7 @@
     </div>
 
     <script type="text/html" id="currency-type-toolbar">
-        <button class="layui-btn layui-btn-sm" lay-event="add">
+        <button class="layui-btn layui-btn-sm" lay-event="add" data-permission="finance.currency_type.manage">
             <i class="layui-icon layui-icon-add-1"></i> 新增
         </button>
     </script>
@@ -39,17 +40,42 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-    layui.use(['table', 'form', 'jquery', 'common', 'dropdown'], function() {
+    layui.use(['table', 'form', 'layer', 'jquery', 'common', 'dropdown'], function() {
         var table = layui.table;
         var form = layui.form;
+        var layer = layui.layer;
         var $ = layui.jquery;
         var dropdown = layui.dropdown;
 
         $.ajaxSetup({
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            statusCode: {
+                401: function(){
+                    layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                        var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                        window.location.href = '/admin/login?redirect=' + redirect;
+                    });
+                }
             }
         });
+
+        function showAjaxError(xhr) {
+            if (xhr.status === 401) {
+                return;
+            }
+            var message = '请求失败';
+            try {
+                var body = JSON.parse(xhr.responseText || '{}');
+                if (body && body.message) {
+                    message = body.message;
+                }
+            } catch (e) {
+                message = '请求失败';
+            }
+            layer.msg(message, { icon: 2, time: 1500 });
+        }
 
         var cols = [[
             { title: 'ID', field: 'id', align: 'center', width: 80, sort: true },
@@ -65,6 +91,7 @@
         var inst = table.render({
             elem: '#currency-type-table',
             url: '/admin/finance/api/currency-types',
+            request: { pageName: 'page', limitName: 'per_page' },
             page: {
                 layout: ['count', 'prev', 'page', 'next', 'limit'],
                 groups: 5,
@@ -79,6 +106,13 @@
                 layEvent: 'refresh',
                 icon: 'layui-icon-refresh'
             }, 'filter', 'print', 'exports'],
+            done: function() {
+                $('.layui-table-tool a[data-permission], .layui-table-body a[data-permission]').each(function() {
+                    if (window.hasPermission && !window.hasPermission($(this).data('permission'))) {
+                        $(this).remove();
+                    }
+                });
+            },
             parseData: function(res) {
                 return {
                     "code": res.code === 0 ? 0 : 1,
@@ -100,14 +134,16 @@
                 success: function(res) {
                     if (res.code === 0) {
                         layer.msg('状态更新成功', { icon: 1, time: 1000 });
+                        var rowIndex = $(obj.elem).closest('tr').data('index');
+                        table.updateRow(inst, { status: obj.elem.checked ? 1 : 0 }, rowIndex);
                     } else {
                         layer.msg(res.message || '操作失败', { icon: 2, time: 1000 });
                         $(obj.elem).prop('checked', !obj.elem.checked);
                         form.render();
                     }
                 },
-                error: function() {
-                    layer.msg('请求失败', { icon: 2, time: 1000 });
+                error: function(xhr) {
+                    showAjaxError(xhr);
                     $(obj.elem).prop('checked', !obj.elem.checked);
                     form.render();
                 }
@@ -119,9 +155,14 @@
                 layer.open({
                     type: 2,
                     title: '新增资金类型',
-                    shade: 0.1,
                     area: ['550px', '496px'],
-                    content: '/admin/finance/currency-types/form'
+                    shade: [0.5, '#000'],
+                    shadeClose: 0,
+                    closeBtn: 1,
+                    content: '/admin/finance/currency-types/form',
+                    end: function() {
+                        table.reload('currency-type-table');
+                    }
                 });
             } else if (obj.event === 'refresh') {
                 table.reload('currency-type-table');
@@ -143,9 +184,14 @@
                             layer.open({
                                 type: 2,
                                 title: '编辑资金类型：' + obj.data.name,
-                                shade: 0.1,
                                 area: ['550px', '496px'],
-                                content: '/admin/finance/currency-types/form?id=' + obj.data.id
+                                shade: [0.5, '#000'],
+                                shadeClose: 0,
+                                closeBtn: 1,
+                                content: '/admin/finance/currency-types/form?id=' + obj.data.id,
+                                end: function() {
+                                    table.reload('currency-type-table');
+                                }
                             });
                         } else if (menudata.id === 'del') {
                             layer.confirm('确定要删除该资金类型？删除后无法恢复！', {
@@ -169,9 +215,9 @@
                                             layer.msg(res.message || '删除失败', { icon: 2, time: 1000 });
                                         }
                                     },
-                                    error: function() {
+                                    error: function(xhr) {
                                         layer.close(loading);
-                                        layer.msg('请求失败', { icon: 2, time: 1000 });
+                                        showAjaxError(xhr);
                                     }
                                 });
                             });

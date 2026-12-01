@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/admin.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/variables.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
+    @include('admin.partials.permission-script')
 </head>
 <style>
     html, body {
@@ -110,15 +111,40 @@
     <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
     <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
     <script>
-        layui.use(['form', 'jquery'], function() {
+        layui.use(['form', 'layer', 'jquery'], function() {
             var form = layui.form;
+            var layer = layui.layer;
             var $ = layui.jquery;
 
             $.ajaxSetup({
                 headers: {
                     'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                statusCode: {
+                    401: function(){
+                        layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                            var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                            window.location.href = '/admin/login?redirect=' + redirect;
+                        });
+                    }
                 }
             });
+
+            function showAjaxError(xhr) {
+                if (xhr.status === 401) {
+                    return;
+                }
+                var message = '请求失败';
+                try {
+                    var body = JSON.parse(xhr.responseText || '{}');
+                    if (body && body.message) {
+                        message = body.message;
+                    }
+                } catch (e) {
+                    message = '请求失败';
+                }
+                layer.msg(message, { icon: 2, time: 1500 });
+            }
 
             var editId = new URLSearchParams(window.location.search).get('id');
             var isEdit = !!editId;
@@ -145,11 +171,18 @@
                             }
                             form.render();
                         }
-                    }
+                    },
+                    error: showAjaxError
                 });
             }
 
             form.on('submit(save)', function(data) {
+                var btn = $(data.elem);
+                if (btn.hasClass('layui-btn-disabled')) {
+                    return false;
+                }
+                btn.addClass('layui-btn-disabled').attr('disabled', true);
+
                 var url = isEdit ? '/admin/finance/api/currency-types/' + editId : '/admin/finance/api/currency-types';
                 var method = isEdit ? 'PUT' : 'POST';
                 data.field.status = data.field.status ? 1 : 0;
@@ -164,14 +197,17 @@
                             layer.msg(isEdit ? '编辑成功' : '新增成功', { icon: 1, time: 1000 }, function() {
                                 var index = parent.layer.getFrameIndex(window.name);
                                 parent.layer.close(index);
-                                parent.table.reload('currency-type-table');
+                                if (parent.layui && parent.layui.table) {
+                                    parent.layui.table.reload('currency-type-table');
+                                }
                             });
                         } else {
                             layer.msg(res.message || '操作失败', { icon: 2, time: 1500 });
                         }
                     },
-                    error: function() {
-                        layer.msg('请求失败', { icon: 2, time: 1500 });
+                    error: showAjaxError,
+                    complete: function() {
+                        btn.removeClass('layui-btn-disabled').removeAttr('disabled');
                     }
                 });
                 return false;

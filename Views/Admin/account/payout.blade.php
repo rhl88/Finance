@@ -11,22 +11,23 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
     <style>
         .payout-form { padding: 20px 20px 0 0; }
-        .payout-form .layui-form-label { width: 90px; }
+        .payout-form .layui-form-label { white-space: nowrap; }
     </style>
+    @include('admin.partials.permission-script')
 </head>
 <body>
 <div class="pear-container">
     <div class="layui-card">
         <div class="layui-card-body">
             <div style="margin-bottom:10px;">
-                <button class="layui-btn layui-btn-sm layui-btn-normal" id="btnAddPayout">
+                <button class="layui-btn layui-btn-sm layui-btn-normal" id="btnAddPayout" data-permission="finance.account.view">
                     <i class="fa fa-plus"></i> 添加账户
                 </button>
                 <span style="color:#999;font-size:12px;margin-left:8px;">收款账户用于用户提现到账，支持银行卡、微信、支付宝</span>
             </div>
 
             <script type="text/html" id="payout-bar">
-                <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+                <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del" data-permission="finance.account.view">删除</a>
             </script>
 
             <table id="payout-table" lay-filter="payout-table"></table>
@@ -36,14 +37,50 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-layui.use(['table', 'form', 'jquery'], function(){
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
     var table = layui.table;
     var form = layui.form;
+    var layer = layui.layer;
     var $ = layui.jquery;
 
     $.ajaxSetup({
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        statusCode: {
+            401: function(){
+                layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function(){
+                    var redirect = encodeURIComponent(window.location.pathname + window.location.search);
+                    window.location.href = '/admin/login?redirect=' + redirect;
+                });
+            }
+        }
     });
+
+    function showAjaxError(xhr) {
+        if (xhr.status === 401) {
+            return;
+        }
+        var message = '请求失败';
+        try {
+            var body = JSON.parse(xhr.responseText || '{}');
+            if (body && body.message) {
+                message = body.message;
+            }
+        } catch (e) {
+            message = '请求失败';
+        }
+        layer.msg(message, { icon: 2, time: 1500 });
+    }
+
+    function hideNoPermission() {
+        if (!window.hasPermission) {
+            return;
+        }
+        $('[data-permission]').each(function() {
+            if (!window.hasPermission($(this).data('permission'))) {
+                $(this).remove();
+            }
+        });
+    }
 
     var userId = new URLSearchParams(window.location.search).get('user_id');
     var currentPayoutIndex = null;
@@ -64,10 +101,18 @@ layui.use(['table', 'form', 'jquery'], function(){
     table.render({
         elem: '#payout-table',
         url: '/admin/finance/api/payout-accounts?user_id=' + userId,
+        request: { pageName: 'page', limitName: 'per_page' },
         page: false,
         cols: cols,
         skin: false,
         defaultToolbar: [],
+        done: function() {
+            $('.layui-table-body a[data-permission]').each(function() {
+                if (window.hasPermission && !window.hasPermission($(this).data('permission'))) {
+                    $(this).remove();
+                }
+            });
+        },
         parseData: function(res){
             return {
                 "code": res.code === 0 ? 0 : 1,
@@ -78,10 +123,12 @@ layui.use(['table', 'form', 'jquery'], function(){
         }
     });
 
+    hideNoPermission();
+
     $('#btnAddPayout').on('click', function(){
         var html = '<div class="payout-form"><form class="layui-form" lay-filter="payoutForm">'
             + '<div class="layui-form-item"><label class="layui-form-label">账户类型</label><div class="layui-input-block">'
-            + '<select name="type" lay-filter="payoutType">'
+            + '<select name="type" lay-filter="payoutType" lay-ignore>'
             + '<option value="1">银行卡</option><option value="2">微信</option><option value="3">支付宝</option>'
             + '</select></div></div>'
             + '<div class="layui-form-item"><label class="layui-form-label">收款人</label><div class="layui-input-block">'
@@ -99,18 +146,19 @@ layui.use(['table', 'form', 'jquery'], function(){
             type: 1,
             title: '添加收款账户',
             area: ['460px', '430px'],
+            shade: [0.5, '#000'],
+            shadeClose: 0,
+            closeBtn: 1,
             content: html
         });
-
-        form.render();
     });
 
     $(document).on('click', '#payoutCancel', function(){
         layer.close(currentPayoutIndex);
     });
 
-    form.on('select(payoutType)', function(data){
-        if (data.value === '1') {
+    $(document).on('change', '.payout-form select[name=type]', function(){
+        if ($(this).val() === '1') {
             $('#bankNameItem').show();
         } else {
             $('#bankNameItem').hide();
@@ -119,12 +167,18 @@ layui.use(['table', 'form', 'jquery'], function(){
     });
 
     form.on('submit(payoutSave)', function(data){
+        var btn = $(data.elem);
+        if (btn.hasClass('layui-btn-disabled')) {
+            return false;
+        }
+        btn.addClass('layui-btn-disabled').attr('disabled', true);
+
         var payload = {
             user_id: userId,
-            type: data.field.type,
-            account_name: data.field.account_name,
-            account_no: data.field.account_no,
-            bank_name: data.field.bank_name || ''
+            type: $('select[name=type]').val(),
+            account_name: $.trim($('input[name=account_name]').val()),
+            account_no: $.trim($('input[name=account_no]').val()),
+            bank_name: $.trim($('input[name=bank_name]').val()) || ''
         };
         $.ajax({
             url: '/admin/finance/api/payout-accounts',
@@ -141,8 +195,9 @@ layui.use(['table', 'form', 'jquery'], function(){
                     layer.msg(res.message || '添加失败', { icon: 2, time: 1500 });
                 }
             },
-            error: function(){
-                layer.msg('请求失败', { icon: 2, time: 1500 });
+            error: showAjaxError,
+            complete: function(){
+                btn.removeClass('layui-btn-disabled').removeAttr('disabled');
             }
         });
         return false;
@@ -164,9 +219,7 @@ layui.use(['table', 'form', 'jquery'], function(){
                             layer.msg(res.message || '删除失败', { icon: 2, time: 1500 });
                         }
                     },
-                    error: function(){
-                        layer.msg('请求失败', { icon: 2, time: 1500 });
-                    }
+                    error: showAjaxError
                 });
             });
         }

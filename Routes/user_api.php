@@ -13,6 +13,7 @@ Route::get('/settings', [AccountController::class, 'settings']);
 Route::prefix('payout-accounts')->controller(PayoutAccountController::class)->group(function () {
     Route::get('/', 'index');
     Route::post('/', 'store');
+    Route::put('{id}', 'update');
     Route::delete('{id}', 'destroy');
 });
 

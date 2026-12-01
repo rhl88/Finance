@@ -29,6 +29,7 @@ class Transaction extends BaseModel
         'amount' => 'decimal:2',
         'balance_before' => 'decimal:2',
         'balance_after' => 'decimal:2',
+        'create_time' => 'datetime',
     ];
 
     public function user(): BelongsTo

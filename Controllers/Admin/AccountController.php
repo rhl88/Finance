@@ -16,6 +16,9 @@ class AccountController extends Controller
         $this->service = $service;
     }
 
+    /**
+     * 资金账户列表
+     */
     public function index(Request $request)
     {
         return response()->json(
@@ -23,11 +26,17 @@ class AccountController extends Controller
         );
     }
 
-    public function show(int $id)
+    /**
+     * 单个资金账户详情
+     */
+    public function show($id)
     {
-        return response()->json($this->service->show($id));
+        return response()->json($this->service->show((int) $id));
     }
 
+    /**
+     * 手动调整用户资金
+     */
     public function adjust(Request $request)
     {
         $data = $request->validate([
@@ -46,7 +55,7 @@ class AccountController extends Controller
             );
             return response()->json(ApiResponse::success($transaction, '调整成功'));
         } catch (\RuntimeException $e) {
-            return response()->json(ApiResponse::error(40003, $e->getMessage()));
+            return response()->json(ApiResponse::error(40001, $e->getMessage()));
         }
     }
 }
