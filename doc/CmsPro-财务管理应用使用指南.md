@@ -34,12 +34,12 @@
 
 | 检查项 | 预期结果 |
 |--------|---------|
-| 数据库表 | `app_finance_currency_types`（资金类型）、`app_finance_accounts`（资金账户）、`app_finance_transactions`（资金流水）、`app_finance_source_channels`（来源渠道） |
+| 数据库表 | `app_finance_currency_types`（资金类型）、`app_finance_accounts`（资金账户）、`app_finance_transactions`（资金流水）、`app_finance_source_channels`（来源渠道）、`app_finance_payout_accounts`（提现收款账户）、`app_finance_withdrawals`（提现申请） |
 | 默认币种 | `app_finance_currency_types` 表中新增人民币（cny）记录 |
 | 来源渠道 | `app_finance_source_channels` 表中新增 `admin`、`system` 两条记录 |
-| 后台菜单 | 「财务管理」顶级菜单及 4 个子菜单（资金类型/资金账户/资金流水/来源渠道） |
+| 后台菜单 | 「财务管理」顶级菜单及 6 个子菜单（资金类型/资金账户/资金流水/提现管理/来源渠道/应用设置） |
 | 用户菜单 | 「我的财务」父级菜单及 3 个子菜单（我的财务/我的资金/资金流水） |
-| 权限 | `admin_permissions` 表中新增 5 条权限记录 |
+| 权限 | `admin_permissions` 表中新增 8 条权限记录 |
 
 ---
 
@@ -55,7 +55,9 @@
 | 资金账户 | `/admin/finance/accounts` | 列表展示用户资金账户，查看详情 |
 | 资金调整 | `/admin/finance/accounts/adjust` | 调整用户资金（充值/扣款），生成流水 |
 | 资金流水 | `/admin/finance/transactions` | 列表展示资金流水，来源渠道名称展示 |
+| 提现管理 | `/admin/finance/withdrawals` | 列表展示用户提现单，支持审核通过与驳回退回 |
 | 来源渠道 | `/admin/finance/source-channels` | 列表展示来源渠道，启停切换 |
+| 应用设置 | `/admin/finance/settings` | 「功能控制」分组，资金提现开关，开启后用户端显示账户管理与提现入口 |
 
 **资金调整验证步骤：**
 
@@ -64,13 +66,22 @@
 3. 保存后确认账户余额变化
 4. 进入「资金流水」页，确认生成对应流水记录
 
+**提现流程验证步骤：**
+
+1. 后台「应用设置」开启资金提现开关
+2. 用户进入「我的财务」页，点击「增加账户」，绑定银行卡/微信/支付宝收款账户
+3. 点击「资金提现」，选择资金类型、收款账户与金额提交；余额立即扣减，生成待审核提现单与 `withdraw` 来源流水
+4. 后台「提现管理」点击通过：状态变为已通过，资金不再退回（线下已打款）
+5. 点击驳回：金额原额退回用户余额，并生成 `withdraw_refund` 来源流水
+6. 关闭提现开关后，用户端「账户管理」区域隐藏，已生成的提现单仍可在后台处理
+
 ### 3.2 用户中心端
 
 访问路径：`/user/finance/`
 
 | 页面 | URL | 验证要点 |
 |------|-----|---------|
-| 我的财务 | `/user/finance/overview` | 以统计卡片展示当前用户各资金类型余额 |
+| 我的财务 | `/user/finance/overview` | 统计卡片展示余额；提现开关开启时下方显示「账户管理」，可增加收款账户并申请提现 |
 | 我的资金 | `/user/finance` | 展示当前用户各币种余额 |
 | 资金流水 | `/user/finance/transactions` | 仅显示当前用户的资金流水 |
 
@@ -87,6 +98,12 @@
 | 我的账户 | GET | `/api/user/finance/accounts` | 需登录，返回当前用户账户 |
 | 我的流水 | GET | `/api/user/finance/transactions` | 需登录，返回当前用户流水 |
 | 资金类型 | GET | `/api/user/finance/currency-types` | 需登录，返回资金类型列表 |
+| 功能开关 | GET | `/api/user/finance/settings` | 返回 `withdraw_enabled`，控制账户管理区域显示 |
+| 收款账户列表 | GET | `/api/user/finance/payout-accounts` | 需登录，返回当前用户收款账户 |
+| 增加收款账户 | POST | `/api/user/finance/payout-accounts` | 类型 1-银行卡/2-微信/3-支付宝，同类型账号不可重复 |
+| 删除收款账户 | DELETE | `/api/user/finance/payout-accounts/{id}` | 只能删除本人账户 |
+| 提交提现 | POST | `/api/user/finance/withdrawals` | 申请即扣余额，生成待审核提现单；余额不足返回错误 |
+| 我的提现记录 | GET | `/api/user/finance/withdrawals` | 需登录，返回当前用户提现单 |
 
 ---
 

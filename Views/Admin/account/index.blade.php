@@ -50,6 +50,7 @@
 
     <script type="text/html" id="account-bar">
         <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="adjust">调整</a>
+        <a class="layui-btn layui-btn-xs" lay-event="payout">账户</a>
     </script>
 </div>
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
@@ -90,7 +91,7 @@
 
             var actionCols = [
                 { title: '状态', field: 'status', align: 'center', width: 100, templet: '#account-status-tpl' },
-                { title: '操作', toolbar: '#account-bar', align: 'center', width: 100, fixed: 'right' }
+                { title: '操作', toolbar: '#account-bar', align: 'center', width: 150, fixed: 'right' }
             ];
 
             var allCols = fixedCols.concat(balanceCols).concat(actionCols);
@@ -160,6 +161,14 @@
                     shade: 0.1,
                     area: ['400px', '396px'],
                     content: '/admin/finance/accounts/adjust?user_id=' + obj.data.user_id
+                });
+            } else if (obj.event === 'payout') {
+                layer.open({
+                    type: 2,
+                    title: '收款账户 - ' + obj.data.username,
+                    shade: 0.1,
+                    area: ['720px', '560px'],
+                    content: '/admin/finance/accounts/payout?user_id=' + obj.data.user_id
                 });
             }
         });

@@ -38,7 +38,7 @@
 | # | 特性 | 说明 | 实现位置 |
 |---|------|------|---------|
 | 11 | 页面路由与数据接口分离 | 后台页面路由直接返回视图，数据接口统一放 `api/` 子前缀 | `Routes/admin.php` / `Routes/admin_api.php` |
-| 12 | 后台 API 分组 | `admin_api.php` 内按资源分组（currency-types/accounts/source-channels/transactions） | `Routes/admin_api.php` |
+| 12 | 后台 API 分组 | `admin_api.php` 内按资源分组（currency-types/accounts/source-channels/transactions/withdrawals/payout-accounts/settings） | `Routes/admin_api.php` |
 | 13 | 用户中心页面与 API 分离 | 用户页面路由 `user/finance`，API 路由 `api/user/finance` | `Routes/user.php` / `Routes/user_api.php` |
 
 ---
@@ -52,7 +52,7 @@
 | 16 | 增量迁移 | 新增字段独立成迁移文件（如 `source` 长度调整、来源渠道表） | `Migrations/2026_06_21_*` |
 | 17 | 模型 casts 日期格式化 | `$casts` 统一 `datetime:Y-m-d H:i:s` | `Models/*.php` |
 | 18 | 时间字段命名 | `create_time` / `update_time`，`CREATED_AT` / `UPDATED_AT` 常量重定义 | `Models/*.php` |
-| 19 | Service 层复用 | 业务逻辑下沉到 Service，前后台共用 | `Services/AccountService.php` / `TransactionService.php` / `CurrencyTypeService.php` |
+| 19 | Service 层复用 | 业务逻辑下沉到 Service，前后台共用 | `Services/AccountService.php` / `TransactionService.php` / `CurrencyTypeService.php` / `PayoutAccountService.php` / `WithdrawalService.php` / `SettingService.php` |
 | 20 | 动态余额列 | 资金账户表使用动态列 `balance_{code}` 存储各币种余额 | `app_finance_accounts` |
 
 ---
@@ -116,14 +116,28 @@
 
 | # | 特性 | 说明 | 实现位置 |
 |---|------|------|---------|
-| 41 | 后台菜单声明 | `menus` 数组，含顶级目录「财务管理」与 4 个子菜单（资金类型/资金账户/资金流水/来源渠道） | `manifest.json:16-54` |
-| 42 | 用户端菜单声明 | `user_menus` 数组，含「我的财务」父级与 3 个子菜单（我的财务/我的资金/资金流水） | `manifest.json:55-91` |
+| 41 | 后台菜单声明 | `menus` 数组，含顶级目录「财务管理」与 6 个子菜单（资金类型/资金账户/资金流水/提现管理/来源渠道/应用设置） | `manifest.json:16-67` |
+| 42 | 用户端菜单声明 | `user_menus` 数组，含「我的财务」父级与 3 个子菜单（我的财务/我的资金/资金流水） | `manifest.json:69-99` |
 | 43 | 菜单 code 唯一标识 | 每个菜单项带 code 字段，用于幂等更新 | `manifest.json` |
 
 ---
 
-## 十一、版本历史
+## 十一、提现与功能开关
+
+| # | 特性 | 说明 | 实现位置 |
+|---|------|------|---------|
+| 44 | 提现收款账户 | 用户可绑定银行卡/微信/支付宝收款账户，账号脱敏展示；后台资金账户操作列「账户」可管理指定用户账户 | `app_finance_payout_accounts` / `Services/PayoutAccountService.php` |
+| 45 | 提现申请 | 申请即扣减余额并生成流水（`source=withdraw`），生成待审核提现单；余额不足或功能未开启时拒绝 | `Services/WithdrawalService.php` |
+| 46 | 提现审核 | 后台提现管理列表；通过不退回资金，驳回原额退回并记 `source=withdraw_refund` 流水；已处理单据不可重复审核 | `Controllers/Admin/WithdrawalController.php` |
+| 47 | 功能开关 | 「功能控制」配置分组 + 资金提现开关，开关值存 `config_items`，控制用户端账户管理区域显示 | `manifest.json:135` / `Services/SettingService.php` |
+
+---
+
+## 十二、版本历史
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
 | 1.0.0 | 2026-08-13 | 初始文档版本（对应应用 1.1.1） |
+| 1.1.2 | 2026-11-30 | 用户菜单新增「我的财务」余额概览页 |
+| 1.1.3 | 2026-12-01 | 用户菜单调整，「我的财务」改为分组下子菜单 |
+| 1.1.4 | 2026-12-01 | 新增提现收款账户、提现申请与后台提现管理，应用设置增加资金提现开关 |

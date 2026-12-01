@@ -35,4 +35,19 @@ class ViewController extends Controller
     {
         return view('finance::Admin.source_channel.index');
     }
+
+    public function payoutAccountIndex()
+    {
+        return view('finance::Admin.account.payout');
+    }
+
+    public function withdrawalIndex()
+    {
+        return view('finance::Admin.withdrawal.index');
+    }
+
+    public function settingsIndex()
+    {
+        return view('finance::Admin.settings.index');
+    }
 }
