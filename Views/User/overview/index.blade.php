@@ -65,8 +65,8 @@
             </div>
 
             <script type="text/html" id="user-account-bar">
-                <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fa fa-edit"></i> 编辑</a>
-                <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del"><i class="fa fa-trash"></i> 删除</a>
+                <a class="layui-btn layui-btn-xs" lay-event="edit">编辑</a>
+                <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
             </script>
 
             <table id="user-account-table" lay-filter="user-account-table"></table>
@@ -178,7 +178,7 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
                     { title: '收款账号', field: 'account_no_masked', align: 'center', minWidth: 200 },
                     { title: '开户银行', field: 'bank_name', align: 'center', width: 140 },
                     { title: '添加时间', field: 'create_time', align: 'center', width: 170 },
-                    { title: '操作', toolbar: '#user-account-bar', align: 'center', width: 130, fixed: 'right' }
+                    { title: '操作', toolbar: '#user-account-bar', align: 'center', width: 110, fixed: 'right' }
                 ]],
                 skin: false,
                 defaultToolbar: [],
@@ -214,7 +214,7 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
 
         return '<div class="account-form"><form class="layui-form" lay-filter="accountForm">'
             + '<div class="layui-form-item"><label class="layui-form-label">账户类型</label><div class="layui-input-block">'
-            + '<select name="type" lay-filter="accountType" lay-ignore>' + typeOptions + '</select></div></div>'
+            + '<select name="type" lay-filter="accountType">' + typeOptions + '</select></div></div>'
             + '<div class="layui-form-item"><label class="layui-form-label">收款人</label><div class="layui-input-block">'
             + '<input type="text" name="account_name" value="' + escapeHtml(data.account_name || '') + '" lay-verify="required" placeholder="请填写收款人姓名/账户名" class="layui-input"></div></div>'
             + '<div class="layui-form-item"><label class="layui-form-label">收款账号</label><div class="layui-input-block">'
@@ -241,7 +241,11 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
             shade: [0.5, '#000'],
             shadeClose: 0,
             closeBtn: 1,
-            content: buildAccountForm(data)
+            content: buildAccountForm(data),
+            success: function(){
+                // 弹窗动态插入后渲染 layui 下拉
+                form.render('select', 'accountForm');
+            }
         });
     }
 
@@ -258,9 +262,9 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
         layer.close(currentAccountIndex);
     });
 
-    // 原生 select（lay-ignore）联动开户银行
-    $(document).on('change', '.account-form select[name=type]', function(){
-        if ($(this).val() === '1') {
+    // layui 下拉联动开户银行显示
+    form.on('select(accountType)', function(data){
+        if (data.value === '1') {
             $('#accountBankItem').show();
         } else {
             $('#accountBankItem').hide();
@@ -341,10 +345,10 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
 
         var html = '<div class="account-form"><form class="layui-form" lay-filter="withdrawForm">'
             + '<div class="layui-form-item"><label class="layui-form-label">资金类型</label><div class="layui-input-block">'
-            + '<select name="currency_type_id" lay-filter="withdrawType" lay-verify="required" lay-ignore>'
+            + '<select name="currency_type_id" lay-filter="withdrawType" lay-verify="required">'
             + '<option value="">请选择资金类型</option>' + typeOptions + '</select></div></div>'
             + '<div class="layui-form-item"><label class="layui-form-label">到账账户</label><div class="layui-input-block">'
-            + '<select name="payout_account_id" lay-verify="required" lay-ignore>'
+            + '<select name="payout_account_id" lay-filter="withdrawAccount" lay-verify="required">'
             + '<option value="">请选择收款账户</option>' + accountOptions + '</select></div></div>'
             + '<div class="layui-form-item"><label class="layui-form-label">提现金额</label><div class="layui-input-block">'
             + '<input type="number" name="amount" step="0.01" min="0.01" lay-verify="required" placeholder="请输入提现金额" class="layui-input">'
@@ -363,7 +367,11 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
             shade: [0.5, '#000'],
             shadeClose: 0,
             closeBtn: 1,
-            content: html
+            content: html,
+            success: function(){
+                // 弹窗动态插入后渲染 layui 下拉
+                form.render('select', 'withdrawForm');
+            }
         });
     });
 
@@ -371,11 +379,28 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
         layer.close(currentWithdrawIndex);
     });
 
-    // 原生 select（lay-ignore）联动可用余额提示
-    $(document).on('change', '.account-form select[name=currency_type_id]', function(){
-        var balance = $(this).find('option:selected').data('balance');
-        if (balance !== undefined && balance !== '') {
-            $('#withdrawBalanceTip').html('当前可用余额：<b style="color:#1e9fff;">' + balance + '</b>，申请提交后立即扣减');
+    // 按资金类型 ID 从余额列表取对应项
+    function findBalanceItem(typeId) {
+        var result = null;
+        $.each(balanceList, function(i, item){
+            if (String(item.type_id) === String(typeId)) {
+                result = item;
+                return false;
+            }
+        });
+        return result;
+    }
+
+    // layui 下拉联动可用余额提示
+    form.on('select(withdrawType)', function(data){
+        var item = findBalanceItem(data.value);
+        if (item) {
+            var precision = parseInt(item.precision, 10);
+            if (isNaN(precision) || precision < 0) {
+                precision = 2;
+            }
+            var text = parseFloat(item.balance || 0).toFixed(precision);
+            $('#withdrawBalanceTip').html('当前可用余额：<b style="color:#1e9fff;">' + text + (item.symbol || '') + '</b>，申请提交后立即扣减');
         } else {
             $('#withdrawBalanceTip').html('');
         }
@@ -404,7 +429,8 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
             return false;
         }
 
-        var balance = parseFloat($('select[name=currency_type_id] option:selected').data('balance') || 0);
+        var item = findBalanceItem(currencyTypeId);
+        var balance = item ? parseFloat(item.balance || 0) : 0;
         if (amount > balance) {
             layer.msg('提现金额不能大于可用余额', { icon: 2 });
             return false;

@@ -114,6 +114,7 @@
 | 40 | ApiResponse 统一格式 | 业务接口返回 `{code, message, data, timestamp}` | 所有非列表接口 |
 | 40.1 | 流水查询条件 | 支持 `currency_type_id` / `change_type` / `source` / `start_date` / `end_date` / `keyword`；`keyword` 对描述字段模糊匹配，时间参数兼容 `start_time` / `end_time` 旧名 | `Services/TransactionService.php` |
 | 40.2 | 资金类型下拉 | 资金流水页资金类型下拉使用 layui 渲染并开启 `lay-search`，动态填充后调用 `form.render('select')` | `Views/Admin/transaction/index.blade.php` / `Views/User/transaction/index.blade.php` |
+| 40.3 | 弹窗下拉渲染 | 「我的财务」收款账户表单的账户类型、提现表单的资金类型与到账账户均由 layui 渲染（`layer.open` 的 `success` 内按 form filter 调用 `form.render('select')`），联动改用 `form.on('select(...)')` | `Views/User/overview/index.blade.php` |
 
 ---
 
