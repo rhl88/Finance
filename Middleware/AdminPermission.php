@@ -30,12 +30,14 @@ class AdminPermission
 
         $owned = $user->getAllPermissions();
 
+        // 传入单个权限码时须拥有该权限；传入多个时为「任一满足」，
+        // 便于公共下拉数据等被多个页面共用的接口复用同一路由声明
         foreach ($codes as $code) {
-            if (! in_array($code, $owned, true)) {
-                return response()->json(ApiResponse::error(40101, '无访问权限'), 403);
+            if (in_array($code, $owned, true)) {
+                return $next($request);
             }
         }
 
-        return $next($request);
+        return response()->json(ApiResponse::error(40101, '无访问权限'), 403);
     }
 }

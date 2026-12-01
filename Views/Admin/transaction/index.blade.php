@@ -106,6 +106,9 @@
         laydate.render({ elem: '#startDate' });
         laydate.render({ elem: '#endDate' });
 
+        // 页面加载即渲染 layui 表单组件（含资金类型下拉），保证接口异常时也是 layui 下拉样式
+        form.render();
+
         $.ajaxSetup({
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
@@ -146,6 +149,8 @@
                 $('#search_currency_type_id').html(options);
                 // 动态填充后重新渲染 layui 下拉
                 form.render('select');
+            } else if (res && res.code !== 0) {
+                layer.msg(res.message || '资金类型加载失败', { icon: 2, time: 1500 });
             }
         }).fail(showAjaxError);
 

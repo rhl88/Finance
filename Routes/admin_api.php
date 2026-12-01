@@ -11,12 +11,17 @@ use App\Apps\Finance\Middleware\AdminPermission;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api')->group(function () {
+    // 资金类型下拉数据被流水/账户/提现多个页面共用，持有任一查看权限即可读取
+    Route::get('currency-types/all', [CurrencyTypeController::class, 'all'])
+        ->middleware(
+            AdminPermission::class . ':finance.transaction.view,finance.account.view,finance.currency_type.manage'
+        );
+
     Route::prefix('currency-types')
         ->middleware(AdminPermission::class . ':finance.currency_type.manage')
         ->controller(CurrencyTypeController::class)->group(function () {
             Route::get('/', 'index');
             Route::post('/', 'store');
-            Route::get('all', 'all');
             Route::get('{id}', 'show');
             Route::put('{id}', 'update');
             Route::delete('{id}', 'destroy');
