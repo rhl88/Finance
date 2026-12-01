@@ -11,6 +11,11 @@ class ViewController extends Controller
         return view('finance::User.account.index');
     }
 
+    public function overview()
+    {
+        return view('finance::User.overview.index');
+    }
+
     public function transactions()
     {
         return view('finance::User.transaction.index');

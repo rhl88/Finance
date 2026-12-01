@@ -2,7 +2,7 @@
     "id": "finance",
     "name": "财务管理",
     "description": "用户资金账户管理，支持多币种、资金调整和流水查询",
-    "version": "1.1.2",
+    "version": "1.1.3",
     "icon": "fa fa-money",
     "author": "CmsPro",
     "require": {
@@ -61,18 +61,25 @@
             "order": 50,
             "children": [
                 {
+                    "title": "我的财务",
+                    "icon": "fa fa-credit-card",
+                    "path": "/user/finance/overview",
+                    "code": "user_finance_overview",
+                    "order": 1
+                },
+                {
                     "title": "我的资金",
                     "icon": "fa fa-credit-card-alt",
                     "path": "/user/finance",
                     "code": "user_finance",
-                    "order": 1
+                    "order": 2
                 },
                 {
                     "title": "资金流水",
                     "icon": "layui-icon layui-icon-align-left",
                     "path": "/user/finance/transactions",
                     "code": "user_finance_transactions",
-                    "order": 2
+                    "order": 3
                 }
             ]
         }
